@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>MoMoTown 微信商城 · V39.1 游戏绑定改为可选</title>
+<title>MoMoTown 微信商城 · V39.2 热销商品包邮与网易严选标</title>
 <style>
 :root{--img-header:url(i/de3ca6aad7.webp);--img-linen:url(i/fa0158a920.webp)}
 /* MoMoTown V20 — single design system. Replaces the 14 stacked style layers of V19. */
@@ -967,7 +967,7 @@ details.demo .btnrow{justify-content:flex-start;margin-top:8px}
 <div class="workspace">
   <aside class="side">
     <img class="logo" src="i/7e9a9f64ed.webp" alt="MoMoTown">
-    <div class="ver">微信自营商城 · V39.1 首期</div>
+    <div class="ver">微信自营商城 · V39.2 首期</div>
     <h1>居家好物<br>小镇相伴</h1>
     <p>微信小程序商城前端原型<br>可交互评审版</p>
     <span class="tagline">演示数据 · 无真实交易</span>
@@ -1004,7 +1004,7 @@ details.demo .btnrow{justify-content:flex-start;margin-top:8px}
     <h2>本版边界</h2>
     <div class="panel"><ul>
       <li>全部为本地演示，刷新即重置，不产生真实支付、发货或公布结果。</li>
-      <li>一件包邮；库存每 SKU 固定 12 件。</li>
+      <li>热销商品包邮；网易严选商品运费 8 元/kg（同单合并计重，重量为演示估算）；库存每 SKU 固定 12 件。</li>
       <li>售价取工作簿市场指导价，积分价为占位。</li>
       <li>积分初始0，登录不赠送；好友已完成礼包订单计奖，不受分享人礼包是否有效限制。积分可购物，化债需资格及有效权益；翡翠长期保留，提现需有效权益。未开通权益的计奖比例暂按25%演示，待业务确认。</li>
       <li>首期版不含竞猜：底部导航中间为「敬请期待」，首页为玩法预告卡，均为竞猜上线后的预留位置。</li>
@@ -3598,7 +3598,7 @@ function home() {
   const feed = goods.map((o, i) => goodsCard(o) + (i === 5 && homeCat === '全部' && sort === '推荐' ? `<button class="promo" onclick="go('points')"><small>积分商城</small><strong>小镇积分，兑换好物</strong><span>去看看 →</span></button>` : '')).join('');
   return `<div class="homebg"></div>
   <div class="homesearch"><button class="searchpill" onclick="go('search')">${icon('search')}<span>搜索居家好物</span><b>搜索</b></button>${cartBtn()}</div>
-  <div class="promises"><span>${icon('shield')}平台自营</span><span>${icon('truck')}一件包邮</span><span>${icon('headset')}统一售后</span></div>
+  <div class="promises"><span>${icon('shield')}平台自营</span><span>${icon('truck')}热销商品包邮</span><span>${icon('headset')}统一售后</span></div>
   <div class="card catrow five" aria-label="主营分类">${HOME_CATS.map(c => catBtn(c.name, `openCategory('${c.name}')`, c.status === 'soon' ? '即将上线' : '')).join('')}<button class="cat all" onclick="openCategory('全部')"><span class="pic">${icon('grid')}</span>全部分类</button></div>
   ${homeGuess()}
   <div class="duo">
@@ -3654,14 +3654,14 @@ function detailPage() {
     : o.type === 'points' ? '全额积分兑换，不返积分。与精选商城同款共享库存。'
       : o.type === 'member' ? '付款成功即时获得本商品对应游戏资格，退款撤销对应权益。' : '';
   return `<div class="gallery"><div class="track" onscroll="$('gcount').textContent=(Math.round(this.scrollLeft/this.clientWidth)+1)+'/${pics.length}'">${pics.map((u, i) => `<img src="${u}" alt="${esc(p.n)} 图${i + 1}，点击查看大图" ${i ? 'loading="lazy"' : ''} onclick="zoom(${p.id},${i})" onerror="imgFail(this)">`).join('')}</div><span class="count" id="gcount">1/${pics.length}</span></div>
-  <div class="card dmain"><div class="row">${priceHtml(o.type, p.price)}<span><span class="tag green">平台自营</span> <span class="tag green">一件包邮</span></span></div><h1>${tags} ${p.brand ? `<span class="tag grey">${esc(p.brand)}</span> ` : ''}${esc(p.n)}</h1><p class="sub">${p.sub ? esc(p.sub) + '｜' : ''}${esc(p.spec)}</p>${opts.length > 1 ? `<div class="optrow">${opts.map(x => `<button class="opt ${x.id === o.id ? 'on' : ''}" aria-pressed="${x.id === o.id}" onclick="replace('detail',{offerId:'${x.id}'})">${esc(product(x.pid).opt)}</button>`).join('')}</div>` : ''}${rule ? `<div class="note" style="margin:10px 0 0">${rule}</div>` : ''}</div>
+  <div class="card dmain"><div class="row">${priceHtml(o.type, p.price)}<span><span class="tag green">平台自营</span> ${shipTag(p)}</span></div><h1>${tags} ${brandTag(p)}${esc(p.n)}</h1><p class="sub">${p.sub ? esc(p.sub) + '｜' : ''}${esc(p.spec)}</p>${opts.length > 1 ? `<div class="optrow">${opts.map(x => `<button class="opt ${x.id === o.id ? 'on' : ''}" aria-pressed="${x.id === o.id}" onclick="replace('detail',{offerId:'${x.id}'})">${esc(product(x.pid).opt)}</button>`).join('')}</div>` : ''}${rule ? `<div class="note" style="margin:10px 0 0">${rule}</div>` : ''}</div>
   <div class="pad">
   ${FEATURE.guess && o.type === 'normal' && !o.campaign && !o.privateGuess ? TOPICS.map((t, i) => t.buy === p.id && t.result == null ? `<button class="guessstrip" onclick="quickGuess(${i})"><span class="ic">${icon('trophy')}</span><span><b>买它参与竞猜</b><small>${esc(t.title)}</small></span><em>猜中最高得 ${Math.max(...t.options.map((_, k) => oddsNow(t, k)))} 件 ›</em></button>` : '').join('') : ''}
   ${FEATURE.guess && o.type === 'normal' && !o.campaign && !o.privateGuess ? (exchangeable(p.id) ? `<button class="card exrow" onclick="quickExchange(${p.id})"><span class="gbadge ex static">${icon('gift')}可兑换</span><span>可用竞猜所得一键兑换${exHoldings().length ? ` · 可用 ¥${vfmt(exHoldings().reduce((a, w) => a + lootValue(w), 0))}` : ''}</span><span class="link">去兑换 ›</span></button>` : `<div class="card exrow"><span class="gbadge hot static">${icon('fire')}热销</span><span>热销低价款，不参与竞猜所得兑换</span></div>`) : ''}
   ${related.map(r => `<button class="card row" style="width:100%" onclick="viewOffer('${r.id}')"><span>同款也在<b>${names[r.type]}</b>：${priceText(r.type, r.price)}</span><span class="link">去看看 ›</span></button>`).join('')}
   <div class="card">
     <button class="cell" onclick="openSpec('${o.id}','add')"><span>规格</span><div>${esc(p.variantName)}<small>可售 ${available(o)} 件<span class="demo-tag">演示库存</span></small></div>${icon('right')}</button>
-    <div class="cell"><span>发货</span><div>供应商代发 · 一件包邮<small>结算时按收货地址核验可配送范围</small></div></div>
+    <div class="cell"><span>发货</span><div>${isYX(p) ? '网易严选代发 · 运费 8 元/kg' : '供应商代发 · 热销商品包邮'}<small>${isYX(p) ? '本品约 ' + yxW(p) + 'kg；同一订单的网易严选商品合并计重，不足 1kg 按 1kg。' : ''}结算时按收货地址核验可配送范围</small></div></div>
     <div class="cell"><span>售后</span><div>平台统一客服与售后<small>按商品申请；无理由退货的寄回运费由供货商承担</small></div></div>
     ${o.type === 'normal' && !o.campaign ? `<div class="cell"><span>积分</span><div>本商品不返购物积分<small>积分可用于积分商城，赠送积分入账后7天内有效</small></div></div>` : ''}
   </div>
@@ -3724,7 +3724,7 @@ function cartPage() {
 function cartBar() {
   if (cartPhase !== 'ready' || !S.cart.length) return '';
   const a = cartSelected(), c = (usePoints = false, calculate(a)), all = S.cart.every(x => x.on), n = a.reduce((m, x) => m + x.q, 0);
-  return `<label class="row" style="gap:6px;font-size:13px"><input type="checkbox" ${all ? 'checked' : ''} onchange="S.cart.forEach(x=>x.on=this.checked);render()">全选</label><div class="ab-total" style="text-align:right"><small>合计（包邮）</small>${priceHtml('normal', c.cash, '')}${c.required ? ` <span class="price pts" style="font-size:14px">+${c.required}<em>积分</em></span>` : ''}</div><button class="btn btn-primary" ${n ? '' : 'disabled'} onclick="CK={mode:'cart',lines:[],guess:null};usePoints=false;go('checkout')">去结算${n ? `(${n})` : ''}</button>`;
+  return `<label class="row" style="gap:6px;font-size:13px"><input type="checkbox" ${all ? 'checked' : ''} onchange="S.cart.forEach(x=>x.on=this.checked);render()">全选</label><div class="ab-total" style="text-align:right"><small>合计（${shipShort(a)}）</small>${priceHtml('normal', c.pay, '')}${c.required ? ` <span class="price pts" style="font-size:14px">+${c.required}<em>积分</em></span>` : ''}</div><button class="btn btn-primary" ${n ? '' : 'disabled'} onclick="CK={mode:'cart',lines:[],guess:null};usePoints=false;go('checkout')">去结算${n ? `(${n})` : ''}</button>`;
 }
 
 /* ---------- checkout & orders (rules as V19, shipping is always free) ---------- */
@@ -3738,7 +3738,7 @@ function checkout() {
   ${g ? guessCheckoutCard(g, a) : ''}
   ${needGame ? `<div class="note">本单含积分或会员商品，需先绑定游戏账号。<button class="link" onclick="go('bind')">去绑定 ›</button></div>` : ''}
   <div class="card">${a.map(x => itemRow(x)).join('')}</div>
-  <div class="card"><div class="kv"><span>商品金额</span><b>¥${money(c.cash)}</b></div>${c.required ? `<div class="kv"><span>积分商品</span><b>${c.required} 积分</b></div>` : ''}<div class="kv"><span>运费</span><b style="color:var(--green2)">包邮</b></div>${pointRow}</div>
+  <div class="card"><div class="kv"><span>商品金额</span><b>¥${money(c.cash)}</b></div>${c.required ? `<div class="kv"><span>积分商品</span><b>${c.required} 积分</b></div>` : ''}<div class="kv"><span>运费</span>${shipCell(a)}</div>${pointRow}</div>
   ${!S.identity && c.cash ? `<p class="muted" style="padding:0 2px">未绑定身份的订单不返购物积分，之后绑定也不补发。<button class="link" onclick="go('bind')">去绑定</button></p>` : c.cash && !g ? `<p class="muted" style="padding:0 2px">本订单不返购物积分。</p>` : ''}`;
 }
 /* V25.1: the pay page carries the guess summary: answer, quantity (changeable here), the odds for
@@ -3837,7 +3837,7 @@ function showOrder(id) { go('orderDetail', { orderId: id }); }
 function ordersPage() {
   const list = S.orders.filter(o => orderMatches(o, orderFilter));
   return `<div class="tabs">${['全部', '待付款', '待发货', '待收货', '已完成', '售后', '已关闭'].map(f => `<button class="${orderFilter === f ? 'on' : ''}" onclick="orderFilter='${f}';render()">${f}</button>`).join('')}</div>
-  ${list.map(o => { const st = orderStatus(o), n = o.items.reduce((m, x) => m + x.q, 0); return `<div class="card"><div class="ohead"><button onclick="showOrder('${o.id}')">${o.id} ›</button><b class="${['已完成', '已取消', '已关闭', '商品已退完'].includes(st) ? 'done' : ''}">${st}${afterSaleOf(o) ? ' · ' + afterSaleText(afterSaleOf(o)) : ''}</b></div><div role="button" tabindex="0" onclick="showOrder('${o.id}')">${o.items.map(x => itemRow(x)).join('')}</div><div class="hr"></div><div class="row"><span class="muted">共 ${n} 件 · 包邮${entries.has(o.id) ? ' · 竞猜参与单' : ''}</span><span style="font-size:13px">${o.state === '待付款' ? '应付' : '实付'} <b>¥${money(o.pay)}</b>${o.pts ? ` + ${o.pts} 积分` : ''}</span></div><div class="btnrow" style="margin-top:10px">${o.state === '待付款' ? `<button class="btn btn-ghost btn-sm" onclick="cancelOrder('${o.id}')">取消订单</button><button class="btn btn-primary btn-sm" onclick="paySheet('${o.id}')">去支付 <span class="timer" data-deadline="${o.deadline}">${countdown(o.deadline)}</span></button>` : `<button class="btn btn-ghost btn-sm" onclick="showOrder('${o.id}')">查看详情</button>${o.state === '已支付' ? `<button class="btn btn-ghost btn-sm" onclick="showLogistics('${o.id}')">查看物流</button>` : ''}`}</div></div>`; }).join('') || `<div class="card">${emptyBox('order', '暂无' + (orderFilter === '全部' ? '' : orderFilter) + '订单', '')}</div>`}
+  ${list.map(o => { const st = orderStatus(o), n = o.items.reduce((m, x) => m + x.q, 0); return `<div class="card"><div class="ohead"><button onclick="showOrder('${o.id}')">${o.id} ›</button><b class="${['已完成', '已取消', '已关闭', '商品已退完'].includes(st) ? 'done' : ''}">${st}${afterSaleOf(o) ? ' · ' + afterSaleText(afterSaleOf(o)) : ''}</b></div><div role="button" tabindex="0" onclick="showOrder('${o.id}')">${o.items.map(x => itemRow(x)).join('')}</div><div class="hr"></div><div class="row"><span class="muted">共 ${n} 件 · ${shipShort(o.items)}${entries.has(o.id) ? ' · 竞猜参与单' : ''}</span><span style="font-size:13px">${o.state === '待付款' ? '应付' : '实付'} <b>¥${money(o.pay)}</b>${o.pts ? ` + ${o.pts} 积分` : ''}</span></div><div class="btnrow" style="margin-top:10px">${o.state === '待付款' ? `<button class="btn btn-ghost btn-sm" onclick="cancelOrder('${o.id}')">取消订单</button><button class="btn btn-primary btn-sm" onclick="paySheet('${o.id}')">去支付 <span class="timer" data-deadline="${o.deadline}">${countdown(o.deadline)}</span></button>` : `<button class="btn btn-ghost btn-sm" onclick="showOrder('${o.id}')">查看详情</button>${o.state === '已支付' ? `<button class="btn btn-ghost btn-sm" onclick="showLogistics('${o.id}')">查看物流</button>` : ''}`}</div></div>`; }).join('') || `<div class="card">${emptyBox('order', '暂无' + (orderFilter === '全部' ? '' : orderFilter) + '订单', '')}</div>`}
   <details class="demo"><summary>订单演示</summary><p style="margin:6px 0">一键生成一笔含精选、积分商品并使用积分抵扣的已付款订单，用于体验分包裹发货和单商品售后。</p><button class="btn btn-demo btn-sm" onclick="seedDemo()">载入混合订单示例</button></details>`;
 }
 function afterSaleOf(o) { return S.refunds.find(r => r.order === o.id && ['待审核', '待退货', '待收货验收'].includes(r.status)); }
@@ -3858,7 +3858,7 @@ function orderDetail() {
   ${e ? `<button class="note green" style="display:block;width:100%" onclick="go('guessRewards')"><b>竞猜参与单</b> · ${esc(TOPICS[e.topic].options[e.choice])} · ${topicState(o.id)} <span class="link">竞猜所得 ›</span></button>` : ''}
   <div class="card"><span class="addr"><span class="pin">${icon('address')}</span><span><b>${esc(o.address.name)}　${esc(o.address.phone)}</b><p>${esc(o.address.addr)}</p></span></span></div>
   <div class="card"><div class="ohead" style="margin-bottom:0"><span>MoMoTown 自营</span>${o.state === '已支付' ? `<button class="link" onclick="showLogistics('${o.id}')">包裹物流（${o.packages.length}）›</button>` : ''}</div>${o.items.map(x => lineCard(o, x)).join('')}</div>
-  <div class="card"><div class="kv"><span>商品金额</span><b>¥${money(o.cash)}</b></div>${o.required ? `<div class="kv"><span>积分商品</span><b>${o.required} 积分</b></div>` : ''}<div class="kv"><span>运费</span><b>包邮</b></div>${o.discount ? `<div class="kv"><span>积分抵扣</span><b>−¥${money(o.discount)}</b></div>` : ''}<div class="hr"></div><div class="kv"><span>${o.state === '待付款' ? '应付' : '实付'}</span><b style="font-size:16px">¥${money(o.pay)}${o.pts ? ` + ${o.pts} 积分` : ''}</b></div></div>
+  <div class="card"><div class="kv"><span>商品金额</span><b>¥${money(o.cash)}</b></div>${o.required ? `<div class="kv"><span>积分商品</span><b>${o.required} 积分</b></div>` : ''}<div class="kv"><span>运费</span>${shipCell(o.items)}</div>${o.discount ? `<div class="kv"><span>积分抵扣</span><b>−¥${money(o.discount)}</b></div>` : ''}<div class="hr"></div><div class="kv"><span>${o.state === '待付款' ? '应付' : '实付'}</span><b style="font-size:16px">¥${money(o.pay)}${o.pts ? ` + ${o.pts} 积分` : ''}</b></div></div>
   <div class="card muted">订单编号　${o.id}<br>下单时间　${o.created}${o.paidAt ? '<br>付款时间　' + o.paidAt : ''}</div>
   ${o.state === '待付款' ? `<div class="stack"><button class="btn btn-primary btn-block btn-lg" onclick="paySheet('${o.id}')">去支付 ¥${money(o.pay)}</button><button class="btn btn-ghost btn-block" onclick="cancelOrder('${o.id}')">取消订单</button></div><details class="demo"><summary>待付款演示</summary><div class="btnrow"><button class="btn btn-demo btn-sm" onclick="forceTimeout('${o.id}')">模拟支付超时</button></div></details>` : ''}`;
 }
@@ -4394,7 +4394,7 @@ const FLUSH = ['detail', 'categories'], IMMERSIVE = ['normal', 'mine'];
 const NOTES = {
   normal: '首页：搜索、分类、竞猜与直播入口、商品流。同款多规格只占一张卡；单规格商品点“＋”直接加购。页面底部的“联调场景演示”可看加载、失败和图片失败状态。', detail: '顶部图集可左右滑动，点图片查看大图。多规格商品在标题下切换款式，图片和库存随之变化。',
   categories: '左侧切换分类，右上角价格排序。底部“联调场景演示”可看加载和失败状态。',
-  checkout: '一件包邮。只有订单里有可抵扣商品时才显示积分抵扣；提交后弹出模拟微信支付。', orderDetail: '发货请用右侧「模拟发货（当前订单）」演示；虚线边框按钮为演示控制，正式小程序里不存在。',
+  checkout: '热销商品包邮；网易严选商品运费 8 元/kg，同单合并计重、不足 1kg 按 1kg，计入应付。只有订单里有可抵扣商品时才显示积分抵扣；提交后弹出模拟微信支付。', orderDetail: '发货请用右侧「模拟发货（当前订单）」演示；虚线边框按钮为演示控制，正式小程序里不存在。',
   theme: '竞猜大厅（底部第 2 个 Tab）：版块顺序参考猜趣社首页。话题卡点「参与」弹出快速竞猜，选答案即可下单。播报、参与人数、截止倒计时为演示数据；实际截止用话题页的「模拟截止」。',
   mine: '会员商城、积分商城入口在资产区下方两张卡片。',  guessDetail: '先选答案，再选参与件数（1–10 件），「猜中可得」会实时变化。付款参与后，页面底部出现“公布结果演示”：先模拟截止，再选择正确答案公布结果，可分别体验猜中与未猜中。',
   guessRewards: '仓库式页面：顶部四个状态统计、可兑换总值、所有竞猜所得列表。未猜中的商品提货不打折，改兑换按 6 折计。', guessExchange: '可按分类和“价值够兑换”筛选。内部口径（不对消费者展示）：兑换池只收精选商城中毛利达标的商品，门槛与未达标清单见「原型说明」。',
@@ -4876,7 +4876,7 @@ Object.assign(globalThis,{buyGift,reviewAction,purchaseApplicationUpgrade,previe
  // ---------- 2. 消息：购物消息、活动通知、平台公告 ----------
  const MSG_CATS=[['购物消息','shop','cart'],['活动通知','act','megaphone'],['平台公告','notice','bell']];
  const NOTICES={
-  'n-open':['MoMoTown 商城开业','平台自营，一件包邮，统一客服与售后。商品由平台统一选品，供应商代发，按收货地址核验配送范围。'],
+  'n-open':['MoMoTown 商城开业','平台自营，热销商品包邮（网易严选商品运费 8 元/kg），统一客服与售后。商品由平台统一选品，供应商代发，按收货地址核验配送范围。'],
   'n-points':['积分商城兑换说明','积分商品需全额使用积分兑换，不能与现金商品合并结算。兑换前需绑定游戏账号和身份，兑换记录可在「积分商城 → 兑换记录」查看。']
  };
  function itemName(o){return o.items[0].p.n+(o.items.length>1?` 等 ${o.items.length} 件`:'')}
@@ -4938,7 +4938,7 @@ Object.assign(globalThis,{buyGift,reviewAction,purchaseApplicationUpgrade,previe
   const side=['全部',...sideCats].map(c=>`<button class="${category===c?'on':''}" onclick="category='${c}';sub2='全部';render()">${c}</button>`).join('')+(t==='normal'?`<div class="sep">即将上线</div>`+SOON.map(c=>`<button class="soon ${category===c?'on':''}" onclick="category='${c}';sub2='全部';render()">${c}</button>`).join(''):'');
   const has=s=>mallOffers(t).some(o=>{const p=product(o.pid);return p.category===category&&p.sub2===s});
   const pic=node&&MOMO.catIcons?.[node.key];
-  const banner=`<button class="v39-catbanner" style="--c:${node?node.color:'#ffc27a'}" ${soon?'disabled':`onclick="go('flash')"`}><span><small>${soon?'即将上线':'活动推荐'}</small><b>${node?node.name+' · 好物推荐':'全部好物 · 精选推荐'}</b><em>${soon?'供应商招商中，敬请期待':'平台自营 · 一件包邮 · 去看看 ›'}</em></span>${pic?`<img src="${pic}" alt="">`:''}</button>`;
+  const banner=`<button class="v39-catbanner" style="--c:${node?node.color:'#ffc27a'}" ${soon?'disabled':`onclick="go('flash')"`}><span><small>${soon?'即将上线':'活动推荐'}</small><b>${node?node.name+' · 好物推荐':'全部好物 · 精选推荐'}</b><em>${soon?'供应商招商中，敬请期待':'平台自营 · 热销商品包邮 · 去看看 ›'}</em></span>${pic?`<img src="${pic}" alt="">`:''}</button>`;
   const chips=node?`<div class="v39-subchips" aria-label="二级分类">${['全部',...node.subs].map(s=>{const ok=s==='全部'||(!soon&&has(s));return `<button class="${sub2===s?'on':''} ${ok?'':'empty'}" ${ok?`onclick="sub2='${s}';render()"`:'disabled'}>${s}${ok?'':' · 招商中'}</button>`}).join('')}</div>`:`<div class="v39-subchips" aria-label="分类">${sideCats.map(c=>`<button onclick="category='${c}';sub2='全部';render()">${c}</button>`).join('')}</div>`;
   const title=sub2==='全部'?category:category+' · '+sub2;
   return `<div class="v39-catsearch"><button class="searchpill" onclick="go('search')">${icon('search')}<span>搜索${category==='全部'?'居家好物':category}</span><b>搜索</b></button></div><div class="catpage"><aside class="catside">${side}</aside><section class="catmain">${banner}${chips}<div class="row" style="margin-bottom:6px"><h3 class="sub" style="margin:0">${title}${soon?'':`<span class="muted" style="font-weight:400"> · ${goods.length} 件</span>`}</h3>${soon?`<span class="muted">${names[t]}</span>`:sortBtn()}</div>${soon?emptyBox('box','该类目即将上线','正在招募供应商，上线后第一时间通知你。'):listState(goods.map(goodsRow).join('')||emptyBox('box','暂无商品',''),true)}${soon?'':listDemoBox()}</section></div>`;
@@ -5180,6 +5180,36 @@ Object.assign(globalThis,{buyGift,reviewAction,purchaseApplicationUpgrade,previe
  Object.assign(globalThis,{createOrder,payOrder,render,sheet,GAME_LINK});
 })();
 
+
+/* V39.2: 原包邮文案改为「热销商品包邮」；网易严选商品不包邮，运费 8 元/kg（同单网易商品合并计重，不足 1kg 按 1kg，计入应付）；商品卡片与详情页加「热销」「包邮」「网易严选」标 */
+(function(){
+ const YX='网易严选',YX_RATE=8;
+ // 网易严选商品单件毛重（kg，演示估算，待网易提供实重后替换）
+ const YX_KG={1:0.6,2:0.2,3:0.4,4:1.2,5:0.9,6:1.3,7:0.3,8:0.4,9:1.6,10:1.1,11:0.8,12:0.3};
+ function isYX(p){return !!p&&p.brand===YX}
+ function yxW(p){return YX_KG[p.id]||1}
+ function lineP(x){return x.p||snap(x.offerId,x.variantId)}
+ function charged(x){const p=lineP(x);return isYX(p)&&p.type==='normal'}
+ function lineYX(x){return isYX(lineP(x))}
+ function hasYX(items){return (items||[]).some(charged)}
+ function yxKg(items){return +(items||[]).filter(charged).reduce((n,x)=>n+yxW(lineP(x))*x.q,0).toFixed(2)}
+ function yxFee(items){const kg=yxKg(items);return kg>0?Math.max(1,Math.ceil(kg-1e-9))*YX_RATE:0}
+ const calc392=calculate;
+ calculate=function(items){const c=calc392(items),fee=yxFee(items);return {...c,ship:fee,shipping:fee,pay:+(c.pay+fee).toFixed(2)}};
+ function shipTag(p){return isYX(p)?'<span class="tag v392-yx-o">运费 8元/kg</span>':'<span class="tag green">热销商品包邮</span>'}
+ function brandTag(p){return isYX(p)?'<span class="tag v392-yx">网易严选</span> ':p&&p.type==='normal'?'<span class="tag v392-hot">热销</span> <span class="tag v392-free">包邮</span> ':(p&&p.brand?'<span class="tag grey">'+esc(p.brand)+'</span> ':'')}
+ function shipShort(items){return hasYX(items)?'含运费 ¥'+money(yxFee(items)):'包邮'}
+ function shipCell(items){if(!hasYX(items))return '<b style="color:var(--green2)">热销商品包邮</b>';const kg=yxKg(items);return '<b class="v392-ship">¥'+money(yxFee(items))+'<small>网易严选 '+kg+'kg，按 '+Math.max(1,Math.ceil(kg-1e-9))+'kg × 8 元</small></b>'}
+ const gbadge392=gbadge;
+ gbadge=function(o){
+  if(FEATURE.guess)return gbadge392(o);
+  if(o.type!=='normal'||o.campaign||o.privateGuess)return '';
+  return isYX(product(o.pid))?'<span class="gbadge v392-yx">网易严选</span>':'<span class="gbadge hot">'+icon('fire')+'热销</span><span class="gbadge v392-free">包邮</span>'};
+ const css=document.createElement('style');css.id='v392-style';
+ css.textContent='.gbadge.v392-yx{background:linear-gradient(135deg,#c8102e,#9b0c22);box-shadow:0 3px 10px #c8102e55}.tag.v392-yx{background:#fdecee;color:#b30f28;border-color:#f5c2c9}.tag.v392-yx-o{background:#f5f3ef;color:#7a6a58}.tag.v392-hot{background:#fff0e6;color:#e2541b}.gbadge.v392-free{left:auto;right:6px;border-radius:10px 10px 2px 10px;padding:0 7px;background:linear-gradient(135deg,#1aa260,#0e8a4f);box-shadow:0 3px 10px #0e8a4f55}.tag.v392-free{background:#e8f7ef;color:#0e8a4f;border-color:#bfe8d1}.v392-ship{text-align:right}.v392-ship small{display:block;font-size:11px;font-weight:400;color:var(--ink3)}';
+ document.head.appendChild(css);
+ Object.assign(globalThis,{isYX,yxW,hasYX,yxKg,yxFee,calculate,shipTag,brandTag,shipShort,shipCell,gbadge});
+})();
 
 render();
 })();
