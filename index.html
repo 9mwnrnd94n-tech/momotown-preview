@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>MoMoTown 微信商城 · V38.1 礼包免绑游戏与翡翠明细</title>
+<title>MoMoTown 微信商城 · V39 底部Tab与首页我的页优化</title>
 <style>
 :root{--img-header:url(i/de3ca6aad7.webp);--img-linen:url(i/fa0158a920.webp)}
 /* MoMoTown V20 — single design system. Replaces the 14 stacked style layers of V19. */
@@ -967,7 +967,7 @@ details.demo .btnrow{justify-content:flex-start;margin-top:8px}
 <div class="workspace">
   <aside class="side">
     <img class="logo" src="i/7e9a9f64ed.webp" alt="MoMoTown">
-    <div class="ver">微信自营商城 · V38.1 首期</div>
+    <div class="ver">微信自营商城 · V39 首期</div>
     <h1>居家好物<br>小镇相伴</h1>
     <p>微信小程序商城前端原型<br>可交互评审版</p>
     <span class="tagline">演示数据 · 无真实交易</span>
@@ -4854,6 +4854,276 @@ Object.assign(globalThis,{buyGift,reviewAction,purchaseApplicationUpgrade,previe
  reviewAction=function(a){reviewing++;try{return review381(a)}finally{reviewing--}};
 
  Object.assign(globalThis,{buyGift,createOrder,payOrder,go,reviewAction});
+})();
+
+
+/* V39: 底部 Tab 改为 首页/购物车/敬请期待/消息/我的；首页去掉积分商城与直播专栏、秒杀露出价格；分类页加搜索栏与 banner、二级分类一行横滑；我的页整合个人信息卡、订单上移并加待评价、服务精简；积分商城收纳积分明细与兑换记录、积分兑换不出现人民币 */
+(function(){
+ const E39=globalThis.E39={read:new Set(),mtab:'全部',rtab:'待评价',ptab:'全部',reviews:[],draft:null};
+ const BOOT=now();
+ Object.assign(ICONS,{
+  bell:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M2.5 12h3M18.5 12h3M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/>'
+ });
+ Object.assign(names,{messages:'消息',reviewCenter:'评价中心',pointsOrders:'兑换记录'});
+
+ // ---------- 1. 底部 Tab：首页 - 购物车 - 敬请期待 - 消息 - 我的 ----------
+ const TAB39=[['normal','home','首页'],['cart','cart','购物车'],['soon','gift','敬请期待'],['messages','bell','消息'],['mine','user','我的']];
+ TABS.length=0;TABS.push(...TAB39.map(t=>t[0]));
+ // 当前页面属于哪个 Tab：看进入路径的起点（Tab 会重置历史）
+ function tabIdx(){const i=TAB39.findIndex(t=>t[0]===stack[0].page);return i<0?0:i}
+
+ // ---------- 2. 消息：购物消息、活动通知、平台公告 ----------
+ const MSG_CATS=[['购物消息','shop','cart'],['活动通知','act','megaphone'],['平台公告','notice','bell']];
+ const NOTICES={
+  'n-open':['MoMoTown 商城开业','平台自营，一件包邮，统一客服与售后。商品由平台统一选品，供应商代发，按收货地址核验配送范围。'],
+  'n-points':['积分商城兑换说明','积分商品需全额使用积分兑换，不能与现金商品合并结算。兑换前需绑定游戏账号和身份，兑换记录可在「积分商城 → 兑换记录」查看。']
+ };
+ function itemName(o){return o.items[0].p.n+(o.items.length>1?` 等 ${o.items.length} 件`:'')}
+ function msgs(){
+  const list=[];
+  for(const o of S.orders){
+   const st=orderStatus(o),pts=o.pay===0&&o.pts>0,n=itemName(o);let title,text;
+   if(o.state==='待付款'){title=pts?'兑换订单待确认':'订单待付款';text=`${n}，请在 10 分钟内完成${pts?'兑换确认':'支付'}`}
+   else if(['已取消','已关闭'].includes(o.state)){title='订单已关闭';text=`${n} · ${o.closedReason||''}`}
+   else if(st==='待收货'){title='商品已发货';text=`${n} 已发出，请留意签收`}
+   else if(st==='已完成'){title='订单已完成';text=`${n} 已签收，欢迎评价`}
+   else if(st==='待发货'){title=pts?'兑换成功':'支付成功';text=`${n}，等待供应商发货`}
+   else{title='订单'+st;text=n}
+   list.push({id:'o-'+o.id+'-'+title,cat:'购物消息',title,text,time:o.paidAt||o.created,act:()=>showOrder(o.id)});
+  }
+  for(const r of S.refunds){const o=findOrder(r.order),x=o&&findLine(o,r.line);list.push({id:'r-'+r.id+'-'+r.status,cat:'购物消息',title:'售后进度：'+r.status,text:x?x.p.n:r.id,time:r.completedAt||r.created||BOOT,act:()=>viewRefund(r.id)})}
+  list.push(
+   {id:'a-flash',cat:'活动通知',title:'限时秒杀进行中',text:'精选好物秒杀价限量抢购，每款限购 1 件',time:BOOT,act:()=>go('flash')},
+   {id:'a-soon',cat:'活动通知',title:'更多好玩的正在上线',text:'小镇新玩法筹备中，上线后第一时间通知你',time:BOOT,act:()=>go('soon')},
+   ...Object.entries(NOTICES).map(([id,[title,body]])=>({id,cat:'平台公告',title,text:body,time:BOOT,act:()=>sheet(`<h2>${title}</h2><p class="muted" style="margin:12px 0 18px;line-height:1.9">${body}</p><button class="btn btn-primary btn-block" onclick="closeSheet()">我知道了</button>`,title)}))
+  );
+  return list.sort((a,b)=>(Date.parse(b.time)||0)-(Date.parse(a.time)||0));
+ }
+ const unreadMsgs=()=>msgs().filter(m=>!E39.read.has(m.id)).length;
+ function openMsg(id){E39.read.add(id);const m=msgs().find(x=>x.id===id);render();if(m&&m.act)m.act()}
+ function readAllMsgs(){msgs().forEach(m=>E39.read.add(m.id));render()}
+ VIEWS.messages=function(){
+  const all=msgs(),tab=E39.mtab,list=tab==='全部'?all:all.filter(m=>m.cat===tab),meta=c=>MSG_CATS.find(x=>x[0]===c);
+  return `<div class="v39-mcats">${MSG_CATS.map(([c,cls,k])=>{const u=all.filter(m=>m.cat===c&&!E39.read.has(m.id)).length;return `<button class="${tab===c?'on':''}" onclick="E39.mtab=E39.mtab==='${c}'?'全部':'${c}';render()"><span class="ic ${cls}">${icon(k)}</span>${c}${u?`<i class="v39-dot">${u}</i>`:''}</button>`}).join('')}</div>
+  <div class="card"><div class="row"><h3 class="sub" style="margin:0">${tab==='全部'?'全部消息':tab}</h3>${all.some(m=>!E39.read.has(m.id))?'<button class="muted" onclick="readAllMsgs()">全部已读</button>':''}</div>${list.map(m=>{const [,cls,k]=meta(m.cat);return `<button class="v39-msg" onclick="openMsg('${m.id}')"><span class="ic ${cls}">${icon(k)}${E39.read.has(m.id)?'':'<i></i>'}</span><span class="bd"><span class="t"><b>${esc(m.title)}</b><small>${esc(m.time)}</small></span><p>${esc(m.text)}</p></span></button>`}).join('')||emptyBox('chat','暂无消息','')}</div>`;
+ };
+
+ // ---------- 3. 限时秒杀：演示秒杀价 + 划线原价，扩充到 5 款 ----------
+ const FP={1:19.9,2:19.9,4:39.9,7:149,12:199};
+ for(const [pid,price] of Object.entries(FP)){const id='flash-'+pid;let o=offer(id);if(!o){o={id,pid:+pid,type:'normal',price,campaign:true};OFFERS.push(o);FLASH.quota[id]=6;FLASH.used[id]=0}o.orig=product(+pid).price;o.price=price}
+ const num=n=>String(+Number(n).toFixed(2));
+ function flashBlock(){
+  const st=flashState();
+  return `<div class="v39-flash"><button class="v39-fhead" onclick="go('flash')"><b>${icon('bolt')}限时秒杀</b>${st==='进行中'?`<span class="v39-cd">距结束 <span class="timer" data-deadline="${FLASH.end}">${countdown(FLASH.end)}</span></span>`:`<small>${st}</small>`}<em>立即抢 ›</em></button><div class="v39-frow">${OFFERS.filter(o=>o.campaign).map(o=>`<button class="v39-fitem" onclick="viewOffer('${o.id}')"><span class="ph">${img(o.pid)}</span><span class="v39-fprice"><i>¥</i>${num(o.price)}<b>抢</b></span><del>¥${num(o.orig)}</del></button>`).join('')}</div></div>`;
+ }
+ VIEWS.flash=function(){
+  const state=flashState(),t=state==='未开始'?FLASH.start:FLASH.end;
+  return `<div class="statushero ${state==='进行中'?'':'grey'}"><h2>限时秒杀 · ${state}</h2><p>${state==='已结束'?'本场活动已结束':`${state==='未开始'?'距开始':'距结束'} <span class="timer" data-deadline="${t}">${countdown(t)}</span>`}</p></div>
+  <div class="note">每个账号每款限购 1 件，仅现金支付，不叠加积分抵扣。提交订单后保留 10 分钟付款名额。<br>秒杀价为演示价，正式活动价待运营配置。</div>
+  ${OFFERS.filter(o=>o.campaign).map(o=>{const p=snap(o.id),n=flashLeft(o),ok=state==='进行中'&&n>0&&available(o)>0;return `<div class="card"><div class="citem"><div class="ph" style="width:96px;height:96px">${img(p.id,p.n)}</div><div class="bd"><h3>${esc(p.n)}</h3><span class="spec">${esc(p.spec)}</span><div class="row"><span>${priceHtml('normal',p.price)}<del class="v39-del">¥${money(o.orig)}</del></span><button class="btn btn-primary btn-sm" ${ok?'':'disabled'} onclick="viewOffer('${o.id}')">${ok?'去抢购':state==='进行中'?'已抢完':state}</button></div><p class="muted">本场剩余 ${n} 件</p></div></div></div>`}).join('')}
+  <details class="demo"><summary>活动状态演示</summary><div class="btnrow">${['auto','未开始','已结束'].map(x=>`<button class="btn btn-demo btn-sm" onclick="setFlashPhase('${x}')">${x==='auto'?'进行中':x}</button>`).join('')}</div></details>`;
+ };
+
+ // ---------- 4. 首页：购物车位换成开通会员/活动；去掉积分商城、直播专栏 ----------
+ function vipBtn(){return active()?`<button class="v39-vip act" onclick="go('flash')">${icon('bolt')}活动</button>`:`<button class="v39-vip" onclick="go('member')">${icon('member')}开通会员</button>`}
+ const home39=VIEWS.normal;
+ VIEWS.normal=function(){return home39().replace(cartBtn(),vipBtn()).replace(/<div class="duo">[\s\S]*?<\/div>/,'').replace(/<button class="promo"[\s\S]*?<\/button>/,'').replace(/<button class="flashstrip"[\s\S]*?<\/button>/,flashBlock())};
+
+ // ---------- 5. 分类页：顶部搜索栏；banner 位；二级分类一行横滑 ----------
+ VIEWS.categories=function(){
+  const t=mall,soon=SOON.includes(category),node=FRONT.find(c=>c.name===category);
+  const goods=soon?[]:searchOffers(t,'',category,sub2);
+  const sideCats=t==='normal'?cats:mallCats(t);
+  const side=['全部',...sideCats].map(c=>`<button class="${category===c?'on':''}" onclick="category='${c}';sub2='全部';render()">${c}</button>`).join('')+(t==='normal'?`<div class="sep">即将上线</div>`+SOON.map(c=>`<button class="soon ${category===c?'on':''}" onclick="category='${c}';sub2='全部';render()">${c}</button>`).join(''):'');
+  const has=s=>mallOffers(t).some(o=>{const p=product(o.pid);return p.category===category&&p.sub2===s});
+  const pic=node&&MOMO.catIcons?.[node.key];
+  const banner=`<button class="v39-catbanner" style="--c:${node?node.color:'#ffc27a'}" ${soon?'disabled':`onclick="go('flash')"`}><span><small>${soon?'即将上线':'活动推荐'}</small><b>${node?node.name+' · 好物推荐':'全部好物 · 精选推荐'}</b><em>${soon?'供应商招商中，敬请期待':'平台自营 · 一件包邮 · 去看看 ›'}</em></span>${pic?`<img src="${pic}" alt="">`:''}</button>`;
+  const chips=node?`<div class="v39-subchips" aria-label="二级分类">${['全部',...node.subs].map(s=>{const ok=s==='全部'||(!soon&&has(s));return `<button class="${sub2===s?'on':''} ${ok?'':'empty'}" ${ok?`onclick="sub2='${s}';render()"`:'disabled'}>${s}${ok?'':' · 招商中'}</button>`}).join('')}</div>`:`<div class="v39-subchips" aria-label="分类">${sideCats.map(c=>`<button onclick="category='${c}';sub2='全部';render()">${c}</button>`).join('')}</div>`;
+  const title=sub2==='全部'?category:category+' · '+sub2;
+  return `<div class="v39-catsearch"><button class="searchpill" onclick="go('search')">${icon('search')}<span>搜索${category==='全部'?'居家好物':category}</span><b>搜索</b></button></div><div class="catpage"><aside class="catside">${side}</aside><section class="catmain">${banner}${chips}<div class="row" style="margin-bottom:6px"><h3 class="sub" style="margin:0">${title}${soon?'':`<span class="muted" style="font-weight:400"> · ${goods.length} 件</span>`}</h3>${soon?`<span class="muted">${names[t]}</span>`:sortBtn()}</div>${soon?emptyBox('box','该类目即将上线','正在招募供应商，上线后第一时间通知你。'):listState(goods.map(goodsRow).join('')||emptyBox('box','暂无商品',''),true)}${soon?'':listDemoBox()}</section></div>`;
+ };
+
+ // ---------- 6. 评价体系：确认收货后评价，评价展示在商品详情 ----------
+ const RTAGS=['质量很好','与描述一致','物流很快','包装完好','性价比高'];
+ const reviewed=(o,x)=>E39.reviews.some(r=>r.order===o.id&&r.line===x.lineId);
+ const pendingReviews=()=>S.orders.filter(o=>o.state==='已支付').flatMap(o=>o.items.filter(x=>x.status==='已收货'&&remaining(x).length&&!reviewed(o,x)).map(x=>({o,x})));
+ const stars=n=>'★'.repeat(n)+'☆'.repeat(5-n);
+ function reviewHtml(r,withP){return `<div class="v39-review"><div class="row"><b>${r.anon?'匿名用户':'小镇居民'}</b><small>${esc(r.time)}</small></div><div class="s" aria-label="${r.stars} 星">${stars(r.stars)}</div>${r.tags.length?`<div class="tags">${r.tags.map(t=>`<span>${t}</span>`).join('')}</div>`:''}${r.text?`<p>${esc(r.text)}</p>`:''}${withP?`<button class="link" onclick="viewOffer('${r.offerId}')">${esc(r.name)} ›</button>`:''}</div>`}
+ function openReview(oid,lid){E39.draft={oid,lid,stars:5,tags:[],text:'',anon:false};drawReview()}
+ function drawReview(){const d=E39.draft,o=findOrder(d.oid),x=o&&findLine(o,d.lid);if(!x)return;
+  sheet(`<h2>评价商品</h2><div class="sheethead"><div class="ph">${img(x.p.id)}</div><div><b>${esc(x.p.n)}</b><p class="muted">${esc(x.p.variantName||x.p.spec||'')}</p></div></div>
+  <div class="v39-stars" role="radiogroup" aria-label="评分">${[1,2,3,4,5].map(n=>`<button class="${n<=d.stars?'on':''}" role="radio" aria-checked="${n===d.stars}" aria-label="${n} 星" onclick="E39.draft.stars=${n};drawReview()">★</button>`).join('')}</div><p class="muted" style="text-align:center;margin:-6px 0 8px">${['','很差','较差','一般','满意','非常满意'][d.stars]}</p>
+  <div class="v39-rtags">${RTAGS.map(t=>`<button class="${d.tags.includes(t)?'on':''}" aria-pressed="${d.tags.includes(t)}" onclick="toggleRTag('${t}')">${t}</button>`).join('')}</div>
+  <textarea class="v39-rtext" id="v39-rtext" maxlength="200" aria-label="评价内容" placeholder="说说商品的使用感受，帮助其他小镇居民（选填）" oninput="E39.draft.text=this.value">${esc(d.text)}</textarea>
+  <label class="v39-anon"><input type="checkbox" ${d.anon?'checked':''} onchange="E39.draft.anon=this.checked">匿名评价</label>
+  <button class="btn btn-primary btn-block btn-lg" onclick="submitReview()">提交评价</button>`,'评价商品')}
+ function toggleRTag(t){const a=E39.draft.tags;E39.draft.tags=a.includes(t)?a.filter(x=>x!==t):[...a,t];drawReview()}
+ function submitReview(){const d=E39.draft,o=d&&findOrder(d.oid),x=o&&findLine(o,d.lid);if(!x)return;if(reviewed(o,x)){closeSheet();return toast('该商品已评价')}
+  E39.reviews.unshift({id:'RV'+Date.now(),order:o.id,line:x.lineId,pid:x.p.id,offerId:x.offerId,name:x.p.n,stars:d.stars,tags:[...d.tags],text:d.text.trim(),anon:d.anon,time:now()});
+  E39.draft=null;closeSheet();render();toast('评价已提交，感谢你的反馈')}
+ VIEWS.reviewCenter=function(){const t=E39.rtab,p=pendingReviews(),done=E39.reviews;
+  return `<div class="tabs">${['待评价','已评价'].map(x=>`<button class="${t===x?'on':''}" onclick="E39.rtab='${x}';render()">${x} ${x==='待评价'?p.length:done.length}</button>`).join('')}</div>
+  ${t==='待评价'?`<div class="card">${p.map(({o,x})=>`<div class="v39-rvrow">${itemRow(x)}<div class="btnrow"><button class="btn btn-ghost btn-sm" onclick="showOrder('${o.id}')">查看订单</button><button class="btn btn-primary btn-sm" onclick="openReview('${o.id}','${x.lineId}')">去评价</button></div></div>`).join('')||emptyBox('chat','暂无待评价商品','确认收货后可以在这里评价。')}</div>`
+   :`<div class="card">${done.map(r=>reviewHtml(r,true)).join('')||emptyBox('chat','还没有评价','')}</div>`}`};
+ // 订单筛选增加「待评价」
+ const om39=orderMatches;
+ orderMatches=function(o,f){if(f==='待评价')return o.state==='已支付'&&o.items.some(x=>x.status==='已收货'&&remaining(x).length&&!reviewed(o,x));return om39(o,f)};
+ const pureP=a=>a.length>0&&a.every(x=>x.p.type==='points'),mixed=a=>a.some(x=>x.p.type==='points')&&a.some(x=>x.p.type!=='points');
+ const pureOrder=o=>o&&o.pay===0&&o.pts>0&&o.items.every(x=>x.p.type==='points');
+ const orders39=VIEWS.orders;
+ VIEWS.orders=function(){return orders39().replace(/(<button class="[^"]*" onclick="orderFilter='待收货';render\(\)">待收货<\/button>)/,`$1<button class="${orderFilter==='待评价'?'on':''}" onclick="orderFilter='待评价';render()">待评价</button>`).replace(/<b>¥0\.00<\/b> \+ ([\d.]+) 积分/g,'<b>$1 积分</b>')};
+ const lc39=lineCard;
+ lineCard=function(o,x){let h=lc39(o,x);
+  if(x.p.type==='points')h=h.replace(/实付 ¥0\.00 \+ /,'实付 ');
+  if(o.state==='已支付'&&x.status==='已收货'&&remaining(x).length)h=h.replace('<div class="btnrow">',reviewed(o,x)?`<div class="btnrow"><button class="link" onclick="E39.rtab='已评价';go('reviewCenter')">已评价 ›</button>`:`<div class="btnrow"><button class="btn btn-primary btn-sm" onclick="openReview('${o.id}','${x.lineId}')">去评价</button>`);
+  return h};
+ const dt39=VIEWS.detail;
+ VIEWS.detail=function(){const o=offer(cur().offerId);let h=dt39();if(!o)return h;
+  if(o.campaign&&o.orig>o.price){const s=priceHtml('normal',o.price);h=h.replace(s,`<span>${s}<del class="v39-del">¥${money(o.orig)}</del></span>`)}
+  const rs=E39.reviews.filter(r=>r.pid===o.pid),avg=rs.length?(rs.reduce((n,r)=>n+r.stars,0)/rs.length).toFixed(1):0;
+  const card=`<div class="card"><div class="row"><h3 class="sub" style="margin:0">商品评价${rs.length?` (${rs.length})`:''}</h3>${rs.length?`<span class="muted">平均 ${avg} 星</span>`:''}</div>${rs.slice(0,3).map(r=>reviewHtml(r)).join('')||'<p class="muted" style="margin-top:8px">暂无评价，购买并确认收货后可以发表评价。</p>'}</div>`;
+  return h.replace('<div class="card"><h3 class="sub">图文详情</h3>',card+'<div class="card"><h3 class="sub">图文详情</h3>')};
+
+ // ---------- 7. 积分兑换：不与现金合并结算，页面不出现人民币 ----------
+ const MIX_TIP='积分商品需单独兑换，不能与现金商品合并结算';
+ const ck39=VIEWS.checkout;
+ VIEWS.checkout=function(){const a=selected();let h=ck39();
+  if(mixed(a))h=`<div class="note">${MIX_TIP}，请返回购物车分开结算。</div>`+h;
+  if(pureP(a))h=h.replace(/<div class="kv"><span>商品金额<\/span><b>¥[\d.]+<\/b><\/div>/,'').replace('<span>积分商品</span>','<span>所需积分</span>');
+  return h};
+ const bar39=BARS.checkout;
+ BARS.checkout=function(){const a=selected();
+  if(mixed(a))return `<div class="ab-total"><small>${MIX_TIP}</small></div><button class="btn btn-primary" disabled>分开结算</button>`;
+  if(!pureP(a))return bar39();
+  const c=calculate(a),ready=a.length&&S.address&&!undeliverable(a).length&&!checkoutBusy&&!submitting;
+  return `<div class="ab-total"><small>需支付积分</small>${priceHtml('points',c.pts)}</div><button class="btn btn-primary" ${ready?'':'disabled'} onclick="createOrder()">${submitting?'正在提交…':checkoutBusy?'核验中…':!S.address?'请先填写地址':'立即兑换'}</button>`};
+ const cartBar39=BARS.cart;
+ BARS.cart=function(){let h=cartBar39();if(!h)return h;const a=cartSelected();
+  if(mixed(a))return h.replace(/<button class="btn btn-primary"[^>]*>去结算[^<]*<\/button>/,`<button class="btn btn-primary" onclick="toast('${MIX_TIP}，请分开勾选')">分开结算</button>`);
+  if(pureP(a))return h.replace(/<span class="price "><i>¥<\/i>0<small>\.00<\/small><\/span>/,'').replace(' <span class="price pts" style="font-size:14px">+','<span class="price pts">').replace('合计（包邮）','所需积分（包邮）');
+  return h};
+ const cart39=VIEWS.cart;
+ VIEWS.cart=function(){return cart39().replace('平台统一自营，精选与积分商品可合并结算；','平台统一自营；积分商品需单独兑换，不能与现金商品合并结算；')};
+ const create39=createOrder;
+ createOrder=function(silent=false){if(session&&mixed(selected()))return toast(MIX_TIP);return create39(silent)};
+ const pay39=paySheet;
+ paySheet=function(id){const o=findOrder(id);if(!o||o.state!=='待付款')return;if(!pureOrder(o))return pay39(id);
+  sheet(`<div class="paybox"><span class="wx v39-ptpay">${icon('points')}积分兑换</span><div class="amt">${o.pts}<small style="font-size:16px"> 积分</small></div><p class="muted">MoMoTown 积分商城 · 全额积分兑换<br>订单 ${esc(o.id)} · 剩余 <span class="timer" data-deadline="${o.deadline}">${countdown(o.deadline)}</span></p></div><button class="btn btn-primary btn-block btn-lg" style="margin-top:16px" onclick="confirmPay('${id}')">确认兑换</button>`,'确认积分兑换')};
+ const od39=VIEWS.orderDetail;
+ VIEWS.orderDetail=function(){const o=findOrder(cur().orderId);let h=od39();if(!pureOrder(o))return h;
+  return h.replace(/<div class="kv"><span>商品金额<\/span><b>¥0\.00<\/b><\/div>/,'').replace('<span>积分商品</span>','<span>所需积分</span>').replace(/¥0\.00 \+ ([\d.]+) 积分/g,'$1 积分').replace('去支付 ¥0.00','确认兑换 '+o.pts+' 积分').replace('<h2>等待付款</h2>','<h2>等待确认兑换</h2>')};
+ const sc39=VIEWS.success;
+ VIEWS.success=function(){const o=findOrder(cur().orderId);let h=sc39();if(!pureOrder(o)||entries.has(o.id))return h;
+  return h.replace('支付成功<span','兑换成功<span').replace(/<div class="price">[\s\S]*?<\/div>(<p class="muted">另扣 [\d.]+ 积分<\/p>)?/,`<div class="price">${o.pts} 积分</div>`).replace('订单已付款，等待供应商发货。','兑换成功，等待供应商发货。')};
+
+ // ---------- 8. 积分商城：收纳积分明细 + 兑换记录 ----------
+ const pts39=VIEWS.points;
+ VIEWS.points=function(){return pts39().replace(/<button class="btn btn-sm" onclick="go\('(ledger|bind)'\)">[^<]*<\/button>/,`<div class="v39-ptlinks">${S.identity?`<button onclick="go('ledger')">积分明细 ›</button>`:`<button onclick="go('bind')">去绑定 ›</button>`}<button onclick="go('pointsOrders')">兑换记录 ›</button></div>`)};
+ VIEWS.pointsOrders=function(){const f=E39.ptab,all=S.orders.filter(o=>o.items.every(x=>x.p.type==='points')),list=all.filter(o=>orderMatches(o,f));
+  return `<div class="tabs">${['全部','待付款','待发货','待收货','已完成'].map(t=>`<button class="${f===t?'on':''}" onclick="E39.ptab='${t}';render()">${t==='待付款'?'待确认':t}</button>`).join('')}</div>
+  ${list.map(o=>{const st=orderStatus(o);return `<div class="card" role="button" tabindex="0" onclick="showOrder('${o.id}')"><div class="ohead"><span>${esc(o.id)}</span><b class="${['已完成','已取消','已关闭'].includes(st)?'done':''}">${st==='待付款'?'待确认兑换':st}</b></div>${o.items.map(x=>itemRow(x)).join('')}<div class="hr"></div><div class="row"><span class="muted">${esc(o.paidAt||o.created)}</span><span style="font-size:13px">${o.state==='待付款'?'需':'已'}消耗 <b>${o.pts} 积分</b></span></div></div>`}).join('')||`<div class="card">${emptyBox('points','暂无兑换记录','',`<br><button class="btn btn-primary btn-sm" onclick="go('points')">去兑换</button>`)}</div>`}`};
+
+ // ---------- 9. 我的：个人信息卡一体化、客服到右上角、订单上移 + 待评价、服务精简 ----------
+ VIEWS.mine=function(){reconcileReferralRewards();
+  const a=active(),boxes=E.boxes.reduce((n,b)=>n+b.q,0),left=a?E.grants.filter(g=>g.tier===a.tier).reduce((n,g)=>n+g.left,0):0,pr=pendingReviews().length;
+  const sub=a?'本档剩余约 '+days(left)+' 天':E.grants.length?'权益已到期，购买礼包可恢复':'购买礼包，开启对应档位权益';
+  const badge=n=>n?`<i class="badge">${n}</i>`:'';
+  return `<div class="minehead v39-mehead"><div class="who"><div class="avatar">${icon('user')}</div><div><b>小镇居民</b><div class="st"><span>${S.game?'游戏账号已绑定':'游戏账号未绑定'}</span><span>${S.identity?'身份已绑定':'身份未绑定'}</span></div></div><div class="v39-topact"><button onclick="go('support')" aria-label="客服">${icon('headset')}<span>客服</span></button><button onclick="go('bind')" aria-label="设置">${icon('gear')}<span>设置</span></button></div></div>
+  <div class="v39-panel"><button class="v39-rights" onclick="go('rights')"><span class="v39-crown">${icon('member')}</span><span><b>${a?'当前 '+a.tier+' 档权益':'小镇权益'}</b><small>${sub}</small></span><em>查看 ›</em></button>
+  <div class="v39-assets"><button onclick="go('points')"><b>${money(S.balance)}</b><span>积分余额</span></button><button onclick="go('jadeWallet')"><b>${money(jade())}</b><span>翡翠</span></button><button onclick="go('blindBoxes')"><b>${boxes}</b><span>我的盲盒</span></button><button onclick="go('rights')"><b>${a?a.tier:'未开通'}</b><span>我的权益</span></button></div>
+  ${S.identity?'':`<button class="v39-bindtip" onclick="go('bind')"><span>绑定身份，使用积分与权益</span><b>去绑定 ›</b></button>`}</div></div>
+  <div class="card"><div class="row"><h3 class="sub" style="margin:0">我的订单</h3><button class="muted" onclick="openOrders()">全部订单 ›</button></div><div class="icongrid five">${[['wallet','待付款'],['box','待发货'],['truck','待收货']].map(([k,f])=>`<button onclick="openOrders('${f}')">${icon(k)}${f}${badge(orderCount(f))}</button>`).join('')}<button onclick="E39.rtab='待评价';go('reviewCenter')">${icon('chat')}待评价${badge(pr)}</button><button onclick="openOrders('售后')">${icon('refund')}售后${badge(orderCount('售后'))}</button></div></div>
+  <div class="mallduo"><button class="mcard member" onclick="go('member')"><small>MEMBER · 与游戏打通</small><b>${icon('member')}礼包商城</b><p>实物礼包 · 支付即赠盲盒及权益</p><span>${a?'当前 '+a.tier+' 档':'去开通'} ›</span></button>
+  <button class="mcard points" onclick="go('points')"><small>POINTS · 游戏积分通用</small><b>${icon('points')}积分商城</b><p>积分兑换 · 积分明细 · 兑换记录</p><span>${S.identity?`可用 ${spendable()} 积分`:'绑定身份后可用'} ›</span></button></div>
+  <div class="card"><h3 class="sub">我的权益服务</h3><div class="icongrid gp-grid3"><button onclick="openSharePoster()">${icon('link')}邀请好友</button><button onclick="go('debtService')">${icon('points')}化债服务</button></div></div>
+  <div class="card"><h3 class="sub" style="margin:0">我的服务</h3><div class="icongrid">${[['address','收货地址','address'],['link','账号绑定','bind'],['bolt','限时秒杀','flash'],['play','直播专栏','live']].map(([k,n,p])=>`<button onclick="go('${p}')">${icon(k)}${n}</button>`).join('')}</div></div>
+  <button class="btn btn-dark btn-block" onclick="toast('游戏入口为演示，实际跳转待接入')">${icon('game')} 进入小镇游戏</button><p class="endline">MoMoTown 自营 · 平台统一客服与售后</p>`};
+
+ // ---------- 10. 评审控制台：一键生成待评价订单 ----------
+ function demoReviewOrder(){if(!session)completeLogin();if(!S.address)S.address={name:'演示收货人',phone:'13800000000',addr:'演示省演示市演示区 小镇路1号',region:''};
+  CK={mode:'direct',guess:null,lines:[{cid:'normal-2:a',offerId:'normal-2',variantId:'a',q:1,on:true}]};const o=createOrder(true);if(!o)return;payOrder(o.id);const x=o.items[0];shipLine(o.id,x.lineId);receiveLine(o.id,x.lineId);E39.rtab='待评价';go('reviewCenter')}
+
+ // ---------- 渲染：5 个 Tab + 角标 ----------
+ const render39=render;
+ render=function(reset){render39(reset);
+  if(session){const i=tabIdx(),u=unreadMsgs(),n=cartCount(),tb=$('tabbar');tb.classList.add('v39');
+   tb.innerHTML=TAB39.map(([p,k,l],j)=>`<button class="${j===i?'on':''}${p==='soon'?' soontab':''}" onclick="go('${p}')">${icon(k)}${l}${p==='cart'&&n?`<i class="tbadge">${n}</i>`:''}${p==='messages'&&u?`<i class="tbadge">${u}</i>`:''}</button>`).join('')}
+  const root=document.querySelector('#gp-review-actions .gp-review-buttons');
+  if(root&&!$('gp-review-rv')){const b=document.createElement('button');b.id='gp-review-rv';b.textContent='生成待评价订单';b.onclick=()=>reviewAction('reviewOrder');root.appendChild(b)}};
+ const review39=reviewAction;
+ reviewAction=function(a){if(a==='reviewOrder')return demoReviewOrder();return review39(a)};
+
+ Object.assign(NOTES,{
+  normal:'首页：搜索栏右侧为「开通会员」（已有权益时显示「活动」），购物车移到底部 Tab；积分商城、直播专栏入口只在「我的」；限时秒杀露出秒杀价与划线原价，可左右滑动。',
+  categories:'顶部搜索栏；右侧顶部为活动 banner 位，二级分类收成一行可左右滑动，点选筛选商品。',
+  mine:'个人信息卡：昵称、小镇权益、积分/翡翠/盲盒/权益合为一体；客服、设置在右上角；我的订单上移并增加「待评价」；我的服务精简为 4 项。',
+  messages:'购物消息、活动通知、平台公告统一在这里；购物消息按订单状态自动生成，点开即已读。',
+  points:'顶部可进入积分明细、兑换记录；积分商品全额积分兑换，不能与现金商品合并结算，页面不出现人民币。',
+  pointsOrders:'积分商城的兑换订单，按状态筛选，点开看订单详情。',
+  reviewCenter:'确认收货后可评价：星级、标签、文字、匿名；提交后显示在商品详情。右侧「生成待评价订单」可快速体验。',
+  cart:'购物车在底部第 2 个 Tab。积分商品需单独结算。'
+ });
+
+ const css=document.createElement('style');css.id='v39-style';css.textContent=`
+.tabbar.v39 button{position:relative;font-size:10.5px}
+.tabbar.v39 .tbadge{position:absolute;top:-2px;left:calc(50% + 5px);min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--hot);color:#fff;font:700 10px/16px var(--num);font-style:normal;box-shadow:0 0 0 1.5px #fff}
+.v39-vip{flex:none;height:40px;display:flex;align-items:center;gap:4px;padding:0 12px;border-radius:20px;background:linear-gradient(135deg,#3b2a1a,#6a4520);color:#ffdca6;font-size:12.5px;font-weight:700;white-space:nowrap;box-shadow:0 4px 14px #8a4a0022}
+.v39-vip svg{font-size:16px}.v39-vip.act{background:#fff;color:var(--hot)}
+.v39-flash{background:linear-gradient(180deg,#ffe9e2,#fff 48px);border-radius:var(--r);padding:10px 0 12px;margin-bottom:10px}
+.v39-fhead{display:flex;align-items:center;gap:8px;width:100%;padding:0 12px 8px;text-align:left}
+.v39-fhead b{display:flex;align-items:center;gap:3px;font-size:16px;font-weight:900;color:var(--hot)}
+.v39-cd{font-size:11px;color:var(--ink2)}.v39-cd .timer{display:inline-block;margin-left:2px;background:var(--hot);color:#fff;border-radius:6px;padding:0 6px;font:700 12px/19px var(--num);letter-spacing:.04em}
+.v39-fhead small{font-size:12px;color:var(--ink3)}.v39-fhead em{margin-left:auto;font-style:normal;font-size:12.5px;color:var(--ink2)}
+.v39-frow{display:flex;gap:10px;overflow-x:auto;padding:0 12px;scrollbar-width:none}.v39-frow::-webkit-scrollbar{display:none}
+.v39-fitem{flex:none;width:86px;display:flex;flex-direction:column;align-items:center;gap:5px}
+.v39-fitem .ph{width:80px;height:80px;border-radius:10px;overflow:hidden;background:#fafaf7;border:1px solid var(--line)}.v39-fitem .ph img{width:100%;height:100%;object-fit:contain}
+.v39-fprice{display:flex;align-items:center;height:22px;border-radius:11px;background:#ffe5de;color:var(--hot);font:800 13.5px/22px var(--num);padding-left:7px;overflow:hidden;white-space:nowrap}
+.v39-fprice i{font-style:normal;font-size:10px;margin-right:1px}.v39-fprice b{margin-left:4px;height:22px;background:linear-gradient(135deg,var(--hot2),var(--hot));color:#fff;font:700 11px/22px var(--ui);padding:0 6px}
+.v39-fitem del,.v39-del{font-size:11.5px;color:var(--ink3);font-family:var(--num);font-weight:400}.v39-del{margin-left:6px}
+.v39-catsearch{position:sticky;top:0;z-index:4;display:flex;background:#fff;padding:8px 12px;border-bottom:1px solid var(--line)}
+.v39-catsearch .searchpill{height:36px;background:#f4f4f0;box-shadow:none}.v39-catsearch .searchpill b{height:28px}
+.v39-catbanner{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:92px;padding:12px 8px 12px 14px;margin-bottom:10px;border-radius:14px;text-align:left;overflow:hidden;background:linear-gradient(115deg,color-mix(in srgb,var(--c) 80%,#e07a2a),color-mix(in srgb,var(--c) 35%,#fff))}
+.v39-catbanner small{display:inline-block;font-size:10px;color:#fff;background:#0000002e;border-radius:8px;padding:1px 7px}
+.v39-catbanner b{display:block;font-size:16px;font-weight:900;color:#3a2108;margin:6px 0 3px}.v39-catbanner em{font-style:normal;font-size:11px;color:#5a3a18}
+.v39-catbanner img{width:70px;height:70px;object-fit:contain;flex:none;mix-blend-mode:multiply}
+.v39-subchips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -12px 10px;padding:0 12px}.v39-subchips::-webkit-scrollbar{display:none}
+.v39-subchips button{flex:none;height:30px;padding:0 12px;border-radius:8px;background:#f4f4f0;font-size:12.5px;color:var(--ink2);white-space:nowrap}
+.v39-subchips button.on{background:var(--hot-soft);color:var(--hot);font-weight:650}.v39-subchips button.empty{color:var(--ink3);opacity:.65}
+.minehead.v39-mehead{padding-bottom:14px}
+.v39-topact{margin-left:auto;display:flex;gap:4px}.v39-topact button{display:flex;flex-direction:column;align-items:center;gap:2px;color:#fff;width:40px}
+.v39-topact svg{font-size:21px}.minehead .v39-topact span{font-size:10.5px;background:none;padding:0}
+.v39-panel{margin-top:16px;background:#fff;border-radius:16px;color:var(--ink);overflow:hidden;box-shadow:0 8px 20px #7a430018}
+.v39-rights{display:flex;align-items:center;gap:10px;width:100%;padding:12px 14px;text-align:left;background:linear-gradient(110deg,#fff3dc,#ffe6c4)}
+.v39-crown{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#ffcf7a,#f39a3a);color:#fff;font-size:17px;flex:none}
+.minehead .v39-rights b{display:block;font-size:14.5px;font-weight:800;color:#5a3410}.v39-rights small{display:block;font-size:11px;color:#8a6338;margin-top:2px}
+.v39-rights em{margin-left:auto;font-style:normal;font-size:12px;color:#8a5a2b;font-weight:600;white-space:nowrap}
+.v39-assets{display:grid;grid-template-columns:repeat(4,1fr);padding:14px 4px}.v39-assets button{text-align:center}
+.minehead .v39-assets b{display:block;font:800 19px/1.2 var(--num);color:var(--ink)}.v39-assets span{font-size:11.5px;color:var(--ink2)}
+.v39-bindtip{display:flex;justify-content:space-between;width:100%;padding:10px 14px;border-top:1px solid var(--line);font-size:12px;color:#8a5a2b;background:#fffaf0}
+.minehead .v39-bindtip b{font-size:12px;font-weight:700}.minehead.v39-mehead+.card{margin-top:10px}
+.v39-mcats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:#fff;border-radius:var(--r);padding:14px 6px;margin-bottom:10px}
+.v39-mcats button{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:var(--ink2)}.v39-mcats button.on{color:var(--hot);font-weight:700}
+.v39-mcats .ic,.v39-msg .ic{display:grid;place-items:center;color:#fff;position:relative}.v39-mcats .ic{width:44px;height:44px;border-radius:14px;font-size:22px}
+.ic.shop{background:linear-gradient(135deg,#ffb04a,#f26a2e)}.ic.act{background:linear-gradient(135deg,#ff8a9a,#ff3d5a)}.ic.notice{background:linear-gradient(135deg,#7ccaff,#3a8bff)}
+.v39-dot{position:absolute;top:-4px;left:calc(50% + 12px);min-width:16px;height:16px;border-radius:8px;background:#ff3d3d;color:#fff;font:700 10px/16px var(--num);padding:0 4px;font-style:normal}
+.v39-msg{display:flex;gap:10px;width:100%;text-align:left;padding:12px 0;border-bottom:1px solid var(--line)}.v39-msg:last-child{border-bottom:0}
+.v39-msg .ic{flex:none;width:38px;height:38px;border-radius:12px;font-size:19px}.v39-msg .ic i{position:absolute;top:-2px;right:-2px;width:9px;height:9px;border-radius:50%;background:#ff3d3d;box-shadow:0 0 0 2px #fff}
+.v39-msg .bd{flex:1;min-width:0}.v39-msg .t{display:flex;justify-content:space-between;gap:8px}.v39-msg .t b{font-size:14px}.v39-msg .t small{font-size:11px;color:var(--ink3);white-space:nowrap}
+.v39-msg p{font-size:12px;color:var(--ink2);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v39-stars{display:flex;gap:10px;justify-content:center;margin:16px 0 12px}.v39-stars button{font-size:32px;color:#ddd;line-height:1}.v39-stars button.on{color:#ffb020}
+.v39-rtags{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.v39-rtags button{height:30px;padding:0 12px;border-radius:15px;background:#f4f4f0;font-size:12.5px;color:var(--ink2)}.v39-rtags button.on{background:var(--hot-soft);color:var(--hot);font-weight:600}
+.v39-rtext{display:block;width:100%;box-sizing:border-box;min-height:90px;border:1px solid var(--line);border-radius:12px;padding:10px;font:inherit;font-size:13px;resize:none}
+.v39-anon{display:flex;align-items:center;gap:6px;font-size:13px;margin:10px 0 14px}
+.v39-review{padding:12px 0;border-bottom:1px solid var(--line)}.v39-review:last-child{border-bottom:0}.v39-review b{font-size:13px}.v39-review small{font-size:11px;color:var(--ink3)}
+.v39-review .s{color:#ffb020;font-size:13px;letter-spacing:1px;margin-top:4px}.v39-review p{font-size:13px;margin-top:6px;line-height:1.6}
+.v39-review .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.v39-review .tags span{font-size:11px;background:#f4f4f0;border-radius:8px;padding:1px 7px;color:var(--ink2)}
+.v39-rvrow{padding-bottom:10px;border-bottom:1px solid var(--line);margin-bottom:10px}.v39-rvrow:last-child{border-bottom:0;margin-bottom:0}.v39-rvrow .btnrow{justify-content:flex-end}
+.v39-ptlinks{display:flex;gap:8px;margin-top:10px;position:relative}.v39-ptlinks button{height:30px;padding:0 14px;border-radius:15px;background:#ffffff26;color:#fff;font-size:12.5px;font-weight:600;border:1px solid #ffffff55}
+.v39-ptpay{color:var(--gold)!important}`;
+ document.head.appendChild(css);
+
+ Object.assign(globalThis,{render,reviewAction,createOrder,paySheet,lineCard,orderMatches,openMsg,readAllMsgs,openReview,drawReview,toggleRTag,submitReview,demoReviewOrder});
 })();
 
 
