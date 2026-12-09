@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>MoMoTown 微信商城 · V39 底部Tab与首页我的页优化</title>
+<title>MoMoTown 微信商城 · V39.1 游戏绑定改为可选</title>
 <style>
 :root{--img-header:url(i/de3ca6aad7.webp);--img-linen:url(i/fa0158a920.webp)}
 /* MoMoTown V20 — single design system. Replaces the 14 stacked style layers of V19. */
@@ -967,7 +967,7 @@ details.demo .btnrow{justify-content:flex-start;margin-top:8px}
 <div class="workspace">
   <aside class="side">
     <img class="logo" src="i/7e9a9f64ed.webp" alt="MoMoTown">
-    <div class="ver">微信自营商城 · V39 首期</div>
+    <div class="ver">微信自营商城 · V39.1 首期</div>
     <h1>居家好物<br>小镇相伴</h1>
     <p>微信小程序商城前端原型<br>可交互评审版</p>
     <span class="tagline">演示数据 · 无真实交易</span>
@@ -5124,6 +5124,60 @@ Object.assign(globalThis,{buyGift,reviewAction,purchaseApplicationUpgrade,previe
  document.head.appendChild(css);
 
  Object.assign(globalThis,{render,reviewAction,createOrder,paySheet,lineCard,orderMatches,openMsg,readAllMsgs,openReview,drawReview,toggleRTag,submitReview,demoReviewOrder});
+})();
+
+
+/* V39.1: 绑定游戏账号不再是必需条件——不绑定游戏也能兑换/使用积分、购买礼包（身份绑定规则不变）；游戏绑定入口与接口保留，便于之后与游戏打通 */
+(function(){
+ // ---------- 1. 预留的游戏打通接口 ----------
+ // required=false：当前所有下单、支付、积分使用都不校验游戏账号。
+ // 之后与游戏打通时：把 required 改为 true（或按商品类型判断），并在 bind()/unbind() 里接入游戏账号授权接口。
+ const GAME_LINK=globalThis.GAME_LINK={
+  required:false,
+  isBound:()=>!!S.game,
+  bind(){S.game=true;render();toast('游戏账号已绑定（演示）')},
+  unbind(){S.game=false;render()},
+  needFor:items=>GAME_LINK.required&&items.some(x=>x.p.type!=='normal')
+ };
+ function freeGame(fn){if(GAME_LINK.required)return fn();const g=S.game;S.game=true;try{return fn()}finally{S.game=g}}
+
+ // ---------- 2. 下单 / 支付不再要求游戏账号 ----------
+ const createOrder391=createOrder;
+ createOrder=function(...a){return freeGame(()=>createOrder391(...a))};
+ const payOrder391=payOrder;
+ payOrder=function(...a){return freeGame(()=>payOrder391(...a))};
+
+ // ---------- 3. 文案：去掉"需先绑定游戏账号" ----------
+ const strip=h=>h.replace(/<div class="note">本单含积分(或会员)?商品，需先绑定游戏账号。[\s\S]*?<\/div>/g,'')
+  .replace('，无需绑定游戏账号。','。')
+  .replace('兑换前须绑定游戏账号和身份。','兑换前需绑定身份。');
+ const checkout391=VIEWS.checkout;
+ VIEWS.checkout=function(){let h=strip(checkout391());if(GAME_LINK.needFor(selected())&&!S.game)h=`<div class="note">本单需先绑定游戏账号。<button class="link" onclick="go('bind')">去绑定 ›</button></div>`+h;return h};
+ const points391=VIEWS.points;
+ VIEWS.points=function(){return strip(points391())};
+ const mine391=VIEWS.mine;
+ VIEWS.mine=function(){return mine391().replace(/<span>游戏账号(已|未)绑定<\/span>/,'')};
+ const bind391=VIEWS.bind;
+ VIEWS.bind=function(){return bind391()
+  .replace('积分商城下单前需绑定；礼包商城、精选商城不需要。','选填。不绑定也可正常购物、使用积分；绑定后为与小镇游戏打通预留。')
+  .replace(`onclick="S.game=!S.game;render()"`,`onclick="GAME_LINK.isBound()?GAME_LINK.unbind():GAME_LINK.bind()"`)
+  .replace('模拟绑定游戏账号','绑定游戏账号（选填）')
+  .replace(/<span class="tag grey">未绑定<\/span>(?=[\s\S]*绑定游戏账号（选填）)/,'<span class="tag grey">选填</span>')};
+
+ // 公告、评审说明
+ if(typeof NOTES==='object'){
+  NOTES.points='积分商品全额积分兑换，需绑定身份；不需要绑定游戏账号。顶部可进入积分明细、兑换记录。';
+  NOTES.bind='游戏账号为选填，绑定入口与 GAME_LINK 接口保留，后续与游戏打通时启用；身份绑定规则不变。';
+ }
+ // 平台公告里的旧口径：在渲染结果中替换
+ const render391=render;
+ render=function(reset){render391(reset);
+  const fix=el=>{if(el&&/兑换前需绑定游戏账号和身份/.test(el.innerHTML))el.innerHTML=el.innerHTML.replace(/兑换前需绑定游戏账号和身份/g,'兑换前需绑定身份')};
+  fix($('app'))};
+ const sheet391=sheet;
+ sheet=function(html,...a){return sheet391(String(html).replace(/兑换前需绑定游戏账号和身份/g,'兑换前需绑定身份'),...a)};
+
+ Object.assign(globalThis,{createOrder,payOrder,render,sheet,GAME_LINK});
 })();
 
 
