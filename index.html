@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>MoMoTown 微信商城 · V39.5 礼包实物赠品展示</title>
+<title>MoMoTown 微信商城 · V39.6 礼包赠品奢华图</title>
 <style>
 :root{--img-header:url(i/de3ca6aad7.webp);--img-linen:url(i/fa0158a920.webp)}
 /* MoMoTown V20 — single design system. Replaces the 14 stacked style layers of V19. */
@@ -967,7 +967,7 @@ details.demo .btnrow{justify-content:flex-start;margin-top:8px}
 <div class="workspace">
   <aside class="side">
     <img class="logo" src="i/7e9a9f64ed.webp" alt="MoMoTown">
-    <div class="ver">微信自营商城 · V39.5 首期</div>
+    <div class="ver">微信自营商城 · V39.6 首期</div>
     <h1>居家好物<br>小镇相伴</h1>
     <p>微信小程序商城前端原型<br>可交互评审版</p>
     <span class="tagline">演示数据 · 无真实交易</span>
@@ -5398,6 +5398,19 @@ ${gemSvg(c,id)}<text x="150" y="160" text-anchor="middle" font-family="'Didot','
   +'@media (prefers-reduced-motion:reduce){.v395-shine,.v395-tw{animation:none}}';
  document.head.appendChild(css);
  Object.assign(globalThis,{GIFT_ITEMS,GIFT_COUNT,showGiftItem,tile,render});
+})();
+
+
+/* V39.6: 礼包网易严选赠品图改为奢华版：按礼包档位换底（R 香槟金 / SR 紫晶玫瑰金 / SSR 黑金），聚光 + 金色展台 + 金属双边框 + 「X 档 · 小镇臻礼」；商品本体为网易官网真实图，不改外观。京喜赠品仍为占位图。商城商品图不变 */
+(function(){
+ // 奢华版赠品图（600×600 WebP 内嵌）；高清 PNG 见 outputs/礼包赠品图-奢华版，正式版由后台上传
+ const LUX=/*GIFT_LUX*/{"R-2":"i/626a105512.webp","SR-1":"i/526926951b.webp","SR-2":"i/0c6c4332ea.webp","SSR-1":"i/f11dd77b43.webp","SSR-2":"i/1cf6807c3e.webp"}/*END*/;
+ const POS={'R-2':['R',1],'SR-1':['SR',0],'SR-2':['SR',1],'SSR-1':['SSR',0],'SSR-2':['SSR',1]};
+ Object.entries(POS).forEach(([k,[t,i]])=>{const g=GIFT_ITEMS[t]&&GIFT_ITEMS[t][i];if(g&&LUX[k]){g.src=LUX[k];g.lux=1}});
+ const css=document.createElement('style');css.id='v396-style';
+ css.textContent='.v395-item img[src^="data:image/webp"]{object-fit:cover;background:#111}.v395-sheet>img[src^="data:image/webp"]{object-fit:cover;aspect-ratio:1;max-width:340px;margin:0 auto;display:block;border-radius:16px;box-shadow:0 10px 26px rgba(0,0,0,.28)}';
+ document.head.appendChild(css);
+ Object.assign(globalThis,{GIFT_ITEMS,render});
 })();
 
 
