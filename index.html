@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>MoMoTown 微信商城 · V39.4 网易严选含税包邮到手价</title>
+<title>MoMoTown 微信商城 · V39.5 礼包实物赠品展示</title>
 <style>
 :root{--img-header:url(i/de3ca6aad7.webp);--img-linen:url(i/fa0158a920.webp)}
 /* MoMoTown V20 — single design system. Replaces the 14 stacked style layers of V19. */
@@ -967,7 +967,7 @@ details.demo .btnrow{justify-content:flex-start;margin-top:8px}
 <div class="workspace">
   <aside class="side">
     <img class="logo" src="i/7e9a9f64ed.webp" alt="MoMoTown">
-    <div class="ver">微信自营商城 · V39.4 首期</div>
+    <div class="ver">微信自营商城 · V39.5 首期</div>
     <h1>居家好物<br>小镇相伴</h1>
     <p>微信小程序商城前端原型<br>可交互评审版</p>
     <span class="tagline">演示数据 · 无真实交易</span>
@@ -5297,6 +5297,107 @@ Object.assign(globalThis,{buyGift,reviewAction,purchaseApplicationUpgrade,previe
  NOTES.checkout=String(NOTES.checkout||'').replace(/热销商品包邮；网易严选商品运费 8 元\/kg，同单合并计重、不足 1kg 按 1kg，计入应付。/,'一件包邮；网易严选商品为含税、包邮到手价（报价已含一件代发物流费）。');
  document.querySelectorAll('.panel li').forEach(li=>{if(li.textContent.includes('热销商品包邮'))li.textContent=li.textContent.replace(/热销商品包邮；网易严选商品运费 8 元\/kg（同单合并计重，重量为演示估算）/,'一件包邮；网易严选商品为含税、包邮到手价').replace(/热销商品包邮/g,FREE)});
  Object.assign(globalThis,{calculate,yxFee,gbadge,sheet,render});
+})();
+
+
+/* V39.5: 礼包详情预留「实物好礼」商品展示：R 档 2 件、SR / SSR 档各 4 件，可点开查看商品图、名称、规格；赠品清单与件数由平台后台按档位配置（原型为 GIFT_ITEMS），没有图片的显示占位图，后台上传后前端同步显示 */
+(function(){
+ // ---------- 1. 赠品配置（对应后台「礼包管理 → 档位 → 实物赠品」；数据来源：礼包选品表 V3） ----------
+ // 图片：网易严选商品用网易官网主图（img 为商城已有商品 id，或 src 为内嵌图）；京喜商品暂不放图，显示占位图。
+ // 正式版为后台上传的图片 URL（image_url），为空时前端显示占位图
+ const GIFT_IMG=/*GIFT_IMG*/{"R-2":"i/345edc6cc9.webp","SR-2":"i/87ca50aeee.webp","SSR-1":"i/6e3cbe26ad.webp","SSR-2":"i/bb0d5ce504.webp"}/*END*/;
+ const GIFT_COUNT={R:2,SR:4,SSR:4};
+ const GIFT_ITEMS={
+  R:[
+   {name:'抽纸',spec:'4 包',qty:1,brand:'',img:null},
+   {name:'压缩浴巾一次性毛巾周享装',spec:'4 毛巾 + 2 浴巾',qty:1,brand:'网易严选',src:GIFT_IMG['R-2']||null,yx:'https://you.163.com/item/detail?id=4173375'}],
+  SR:[
+   {name:'除味爆香珠香氛香膏',spec:'冰爽青柠 · 360ml',qty:1,brand:'网易严选',img:19},
+   {name:'车内除味剂小飞窗',spec:'阿勒泰原野 · 5ml',qty:1,brand:'网易严选',src:GIFT_IMG['SR-2']||null,yx:'https://you.163.com/item/detail?id=4213347'},
+   {name:'富硒鸡蛋',spec:'30 个',qty:1,brand:'',img:null},
+   {name:'80 抽湿巾',spec:'2 包',qty:1,brand:'',img:null}],
+  SSR:[
+   {name:'一秒速开弹盖随行保温杯',spec:'白色 · 480ml',qty:1,brand:'网易严选',src:GIFT_IMG['SSR-1']||null,yx:'https://you.163.com/item/detail?id=3994554'},
+   {name:'密封保鲜盒收纳盒十七件套',spec:'17 件套',qty:1,brand:'网易严选',src:GIFT_IMG['SSR-2']||null,yx:'https://you.163.com/item/detail?id=4030958'},
+   {name:'音乐跑步运动夹式传导蓝牙耳机',spec:'1 副',qty:1,brand:'',img:null},
+   {name:'三色混装苹果',spec:'1 套',qty:1,brand:'',img:null}]
+ };
+ const items=k=>(GIFT_ITEMS[k]||[]).slice(0,GIFT_COUNT[k]||0);
+ const count=k=>items(k).length;
+ const gsrc=g=>g.src||(g.img&&MOMO.gal&&MOMO.gal[g.img]?photo(g.img):'');
+ const pic=(g,big)=>{const s=gsrc(g);return s?`<img src="${s}" alt="${esc(g.name)}" loading="lazy" decoding="async" onerror="imgFail(this)">`:`<span class="v395-ph${big?' big':''}"><i>礼</i><small>图片更新中</small></span>`};
+
+ // ---------- 2. 礼包商品数据：规格由「实物产品待定」改为「含 N 件实物好礼」（购物车、结算、订单同步） ----------
+ CATALOG.forEach(p=>{if(p.kind!=='gift'||!GIFT_COUNT[p.giftTier])return;const n=count(p.giftTier),lb='含 '+n+' 件实物好礼';p.full=p.giftTier+'档实物礼包（'+lb+'）';p.spec=lb;(p.variants||[]).forEach(v=>v.label=lb)});
+
+ // ---------- 3. 礼包详情：实物好礼宫格 + 点击查看 ----------
+ const giftCard=k=>{const L=items(k);if(!L.length)return '';return `<div class="card v395-gifts"><h3 class="sub">实物好礼 <small>共 ${L.length} 件 · 点击查看</small></h3><div class="v395-grid">${L.map((g,i)=>`<button class="v395-item" onclick="showGiftItem('${k}',${i})">${pic(g)}<b>${esc(g.name)}</b><small>${esc(g.spec)}${g.qty>1?' ×'+g.qty:''}</small></button>`).join('')}</div></div>`};
+ const showGiftItem=function(k,i){const g=items(k)[i];if(!g)return;sheet(`<div class="v395-sheet">${pic(g,true)}<h3>${g.brand?`<span class="tag v392-yx">${esc(g.brand)}</span> `:''}${esc(g.name)}</h3><div class="gp-row"><span>规格</span><b>${esc(g.spec)}</b></div><div class="gp-row"><span>数量</span><b>×${g.qty||1}</b></div><div class="gp-row"><span>发货</span><b>随${k}档礼包一起发货 · 包邮</b></div><p class="muted">${k}档礼包共含 ${count(k)} 件实物好礼，第 ${i+1} / ${count(k)} 件。</p>${count(k)>1?`<div class="v395-nav"><button class="btn" ${i===0?'disabled':''} onclick="showGiftItem('${k}',${i-1})">上一件</button><button class="btn" ${i>=count(k)-1?'disabled':''} onclick="showGiftItem('${k}',${i+1})">下一件</button></div>`:''}</div>`,'实物好礼')};
+ const gd395=VIEWS.giftDetail;
+ VIEWS.giftDetail=function(){
+  const h=gd395.apply(this,arguments),k=cur().tier||'R';if(!GIFT_COUNT[k]||typeof h!=='string')return h;const n=count(k);
+  return h.replace('<p class="muted">实物产品待定 · 全部包邮</p>',`<p class="muted">含 ${n} 件实物好礼 · 全部包邮</p>`)
+   .replace('<div class="gp-row"><span>实物好礼</span><b>产品待定</b></div>',`<div class="gp-row"><span>实物好礼</span><b>${n} 件</b></div>`)
+   .replace('<div class="card"><h3 class="sub">礼包包含</h3>',giftCard(k)+'<div class="card"><h3 class="sub">礼包包含</h3>')};
+
+ // ---------- 4. 礼包商城列表卡片 ----------
+ const mem395=VIEWS.member;
+ VIEWS.member=function(){let h=mem395.apply(this,arguments);if(typeof h!=='string')return h;Object.keys(GIFT_COUNT).forEach(k=>{h=h.replace(new RegExp(`(<h3>${k}档实物礼包</h3>[\\s\\S]*?)<small class="muted">实物产品待定</small>`),`$1<small class="muted">含 ${count(k)} 件实物好礼</small>`)});return h};
+
+ // ---------- 5. 礼包封面改版（奢华风）：R 香槟金 · SR 紫晶玫瑰金 · SSR 黑金流光；礼包商城卡片、礼包详情共用 tile() ----------
+ const COVER={
+  R:{bg:['#fdf6e6','#efdcb3','#d6b06a'],m:['#e9c77a','#a7772a','#5e3d0f','#c8963f'],ink:'#6b4718',rb:['#c0383a','#7e1a1f'],gem:'pearl',en:'CHAMPAGNE',sh:'rgba(156,115,48,.38)'},
+  SR:{bg:['#4a2470','#2a1244','#12061f'],m:['#ffeadf','#efb597','#a8634a','#f8d2bd'],ink:'#ffe3d3',rb:['#f2c3ad','#b8765c'],gem:'amethyst',en:'AMETHYST',sh:'rgba(74,36,112,.45)',spark:1},
+  SSR:{bg:['#3a3020','#141210','#030303'],m:['#fff6cc','#f2cd68','#a5761c','#ffe7a3'],ink:'#ffe9a8',rb:['#e7b84a','#94681a'],gem:'diamond',en:'BLACK GOLD',sh:'rgba(140,100,30,.5)',spark:2},
+  UR:{bg:['#f4f6f8','#c9d0d6','#8d969f'],m:['#ffffff','#d5dbe0','#7d8790','#eef1f3'],ink:'#3c4650',rb:['#5f6b76','#2f3942'],gem:'diamond',en:'PLATINUM',sh:'rgba(80,90,100,.35)'}
+ };
+ const leaves=(cx,cy,r,a0,a1,n,side)=>{let h='';for(let i=0;i<n;i++){const a=(a0+(a1-a0)*i/(n-1))*Math.PI/180,x=cx+r*Math.cos(a),y=cy+r*Math.sin(a),rot=a*180/Math.PI+(side<0?-60:60);h+=`<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="11" ry="4.6" transform="rotate(${rot.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})"/>`}return h};
+ const star=(x,y,s,d)=>`<path class="v395-tw" style="animation-delay:${d}s" d="M${x} ${y-s}Q${x} ${y} ${x+s} ${y}Q${x} ${y} ${x} ${y+s}Q${x} ${y} ${x-s} ${y}Q${x} ${y} ${x} ${y-s}Z"/>`;
+ const gemSvg=(c,id)=>c.gem==='pearl'?`<circle cx="150" cy="98" r="17" fill="url(#${id}p)"/><circle cx="144" cy="92" r="5" fill="#fff" opacity=".85"/>`
+  :`<g><polygon points="128,84 172,84 184,98 150,134 116,98" fill="url(#${id}g)"/><polygon points="128,84 150,98 172,84" fill="#fff" opacity=".55"/><polygon points="116,98 150,98 150,134" fill="#000" opacity=".12"/><polyline points="116,98 184,98" stroke="#fff" stroke-opacity=".7" stroke-width="1" fill="none"/><polyline points="128,84 139,98 150,134 161,98 172,84" stroke="#fff" stroke-opacity=".45" stroke-width=".8" fill="none"/></g>`;
+ tile=function(k){
+  const c=COVER[k]||COVER.R,id='v395c'+k,big=k.length>2?64:k.length>1?80:96,tl=k.length>2?' textLength="138" lengthAdjust="spacingAndGlyphs"':k.length>1?' textLength="112" lengthAdjust="spacingAndGlyphs"':'';
+  const gemFill=c.gem==='amethyst'?['#f3d9ff','#b06fe0','#5a1f8c']:['#ffffff','#dfeaf5','#9fb3c8'];
+  const sparks=c.spark?[[62,170,7,0],[238,150,9,.8],[230,300,6,1.6],[70,318,5,2.2],[248,224,5,1.1]].slice(0,c.spark>1?5:3).map(a=>star(...a)).join(''):'';
+  return `<div class="gp-emblem v395-cover gp-${k.toLowerCase()}" style="--v395-sh:${c.sh}" aria-label="${k}档小镇礼包"><svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+<defs><linearGradient id="${id}b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c.bg[0]}"/><stop offset=".55" stop-color="${c.bg[1]}"/><stop offset="1" stop-color="${c.bg[2]}"/></linearGradient>
+<radialGradient id="${id}l" cx=".5" cy=".55" r=".55"><stop offset="0" stop-color="${c.m[1]}" stop-opacity=".38"/><stop offset="1" stop-color="${c.m[1]}" stop-opacity="0"/></radialGradient>
+<linearGradient id="${id}m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c.m[0]}"/><stop offset=".3" stop-color="${c.m[1]}"/><stop offset=".55" stop-color="${c.m[2]}"/><stop offset=".78" stop-color="${c.m[3]}"/><stop offset="1" stop-color="${c.m[1]}"/></linearGradient>
+<linearGradient id="${id}r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c.rb[0]}"/><stop offset=".5" stop-color="${c.rb[1]}"/><stop offset="1" stop-color="${c.rb[0]}"/></linearGradient>
+<linearGradient id="${id}g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${gemFill[0]}"/><stop offset=".5" stop-color="${gemFill[1]}"/><stop offset="1" stop-color="${gemFill[2]}"/></linearGradient>
+<radialGradient id="${id}p" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#f6ece2"/><stop offset="1" stop-color="#d9c3ad"/></radialGradient>
+<pattern id="${id}t" width="26" height="26" patternUnits="userSpaceOnUse"><path d="M13 1L25 13L13 25L1 13Z" fill="none" stroke="${c.m[1]}" stroke-opacity=".13" stroke-width="1"/></pattern>
+<linearGradient id="${id}s" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+<rect width="300" height="400" fill="url(#${id}b)"/><rect width="300" height="400" fill="url(#${id}t)"/><rect width="300" height="400" fill="url(#${id}l)"/>
+<rect x="13" y="13" width="274" height="374" rx="16" fill="none" stroke="url(#${id}m)" stroke-width="3.2"/><rect x="22" y="22" width="256" height="356" rx="11" fill="none" stroke="url(#${id}m)" stroke-width="1.1" opacity=".85"/>
+<g fill="url(#${id}m)"><rect x="17" y="17" width="10" height="10" transform="rotate(45 22 22)"/><rect x="273" y="17" width="10" height="10" transform="rotate(45 278 22)"/><rect x="17" y="373" width="10" height="10" transform="rotate(45 22 378)"/><rect x="273" y="373" width="10" height="10" transform="rotate(45 278 378)"/></g>
+${gemSvg(c,id)}<text x="150" y="160" text-anchor="middle" font-family="'Didot','Bodoni MT','Times New Roman',serif" font-size="12" letter-spacing="5" fill="url(#${id}m)">${c.en}</text>
+<g fill="url(#${id}m)" opacity=".95">${leaves(150,238,82,118,232,8,-1)}${leaves(150,238,82,62,-52,8,1)}</g>
+<text x="152" y="${238+big*0.36+3}" text-anchor="middle" font-family="'Didot','Bodoni MT','Times New Roman','Songti SC',serif" font-weight="700" font-size="${big}"${tl} fill="#000" opacity=".22">${k}</text>
+<text x="150" y="${238+big*0.36}" text-anchor="middle" font-family="'Didot','Bodoni MT','Times New Roman','Songti SC',serif" font-weight="700" font-size="${big}"${tl} fill="url(#${id}m)" stroke="${c.m[2]}" stroke-width=".7">${k}</text>
+<g stroke="url(#${id}m)" stroke-width="1.2"><line x1="92" y1="312" x2="136" y2="312"/><line x1="164" y1="312" x2="208" y2="312"/></g><rect x="145" y="307" width="10" height="10" transform="rotate(45 150 312)" fill="url(#${id}m)"/>
+<text x="150" y="346" text-anchor="middle" font-family="'Songti SC','STSong','SimSun',serif" font-weight="700" font-size="25" letter-spacing="9" fill="url(#${id}m)">小镇礼包</text>
+<text x="150" y="366" text-anchor="middle" font-family="'Didot','Times New Roman',serif" font-size="9" letter-spacing="3.5" fill="${c.ink}" opacity=".75">MOMOTOWN · PRIVILEGE</text>
+<polygon points="0,98 98,0 128,0 0,128" fill="url(#${id}r)"/><polyline points="0,98 98,0" stroke="#fff" stroke-opacity=".35" stroke-width="1" fill="none"/><polyline points="0,128 128,0" stroke="#000" stroke-opacity=".18" stroke-width="1" fill="none"/>
+<g transform="translate(57 57) rotate(-45)"><path d="M0 0C-30-28-50-6-38 8C-27 19-11 9 0 0Z" fill="url(#${id}r)"/><path d="M0 0C30-28 50-6 38 8C27 19 11 9 0 0Z" fill="url(#${id}r)"/><path d="M-3 3L-15 38L-7 33L-3 42Z" fill="${c.rb[1]}"/><path d="M3 3L15 38L7 33L3 42Z" fill="${c.rb[1]}"/><ellipse rx="8" ry="7" fill="${c.rb[1]}"/><ellipse cx="-2" cy="-2" rx="3" ry="2" fill="#fff" opacity=".4"/></g>
+<g fill="${c.m[0]}">${sparks}</g>
+<g class="v395-shine"><rect x="-120" y="-40" width="70" height="480" fill="url(#${id}s)" transform="rotate(18 150 200)"/></g>
+</svg></div>`};
+
+ // ---------- 6. 原型说明 ----------
+ NOTES.giftDetail='实物好礼由平台后台按档位配置（R 2 件、SR / SSR 各 4 件），可点开查看；无图显示占位图，后台上传后同步。';
+ NOTES.member=String(NOTES.member||'').replace('产品待定，','');
+
+ const css=document.createElement('style');css.id='v395-style';
+ css.textContent='.v395-gifts h3 small{font-size:11px;font-weight:400;color:var(--ink3);margin-left:6px}.v395-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:10px}.v395-item{display:flex;flex-direction:column;align-items:stretch;text-align:left;background:#faf7f2;border:1px solid var(--line);border-radius:12px;padding:8px;gap:4px;cursor:pointer}.v395-item img,.v395-item .v395-ph{width:100%;aspect-ratio:1;object-fit:cover;border-radius:9px;background:#fff}.v395-item b{font-size:12.5px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.v395-item small{font-size:11px;color:var(--ink3)}.v395-ph{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:linear-gradient(135deg,#f6efe4,#efe5d6);color:#a08463}.v395-ph i{font-style:normal;font-size:22px;font-weight:700;width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#fff8ee;border:1px dashed #d8c3a5}.v395-ph small{font-size:10.5px}.v395-ph.big{width:100%;aspect-ratio:1.25;border-radius:14px}.v395-ph.big i{width:56px;height:56px;font-size:28px}.v395-sheet>img{width:100%;aspect-ratio:1.25;object-fit:contain;border-radius:14px;background:#fff}.v395-sheet h3{margin:12px 0 4px;font-size:16px}.v395-sheet .muted{font-size:12px;margin-top:8px}.v395-nav{display:flex;gap:10px;margin-top:12px}.v395-nav .btn{flex:1}'
+  +'.gp-emblem.v395-cover{display:block;padding:0;background:none!important;border:0;border-radius:14px;overflow:hidden;font-size:0;line-height:0;position:relative;box-shadow:0 10px 24px var(--v395-sh),0 2px 6px rgba(0,0,0,.18)}.gp-emblem.v395-cover svg{display:block;width:100%;height:100%}'
+  +'.gp-package>.gp-emblem.v395-cover{width:102px;height:136px}.gp-gift-hero>.gp-emblem.v395-cover{width:186px;height:248px;margin:0 auto 22px;border-radius:18px}'
+  +'.v395-shine{animation:v395sh 4.2s ease-in-out infinite}@keyframes v395sh{0%{transform:translateX(0)}55%,100%{transform:translateX(560px)}}'
+  +'.v395-tw{transform-box:fill-box;transform-origin:center;animation:v395tw 2.6s ease-in-out infinite}@keyframes v395tw{0%,100%{opacity:.25;transform:scale(.6)}50%{opacity:1;transform:scale(1.15)}}'
+  +'span.gp-emblem{background:linear-gradient(145deg,#3a3020,#0b0a08)!important;color:#f2cd68!important;border:1px solid #a5761c;font-family:"Didot","Times New Roman",serif;font-weight:700;letter-spacing:1px}'
+  +'@media (prefers-reduced-motion:reduce){.v395-shine,.v395-tw{animation:none}}';
+ document.head.appendChild(css);
+ Object.assign(globalThis,{GIFT_ITEMS,GIFT_COUNT,showGiftItem,tile,render});
 })();
 
 
