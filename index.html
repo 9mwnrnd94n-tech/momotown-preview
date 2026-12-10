@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>MoMoTown 微信商城 · V39.3 礼包赠送盲盒数量调整</title>
+<title>MoMoTown 微信商城 · V39.4 网易严选含税包邮到手价</title>
 <style>
 :root{--img-header:url(i/de3ca6aad7.webp);--img-linen:url(i/fa0158a920.webp)}
 /* MoMoTown V20 — single design system. Replaces the 14 stacked style layers of V19. */
@@ -967,7 +967,7 @@ details.demo .btnrow{justify-content:flex-start;margin-top:8px}
 <div class="workspace">
   <aside class="side">
     <img class="logo" src="i/7e9a9f64ed.webp" alt="MoMoTown">
-    <div class="ver">微信自营商城 · V39.3 首期</div>
+    <div class="ver">微信自营商城 · V39.4 首期</div>
     <h1>居家好物<br>小镇相伴</h1>
     <p>微信小程序商城前端原型<br>可交互评审版</p>
     <span class="tagline">演示数据 · 无真实交易</span>
@@ -5259,6 +5259,44 @@ Object.assign(globalThis,{buyGift,reviewAction,purchaseApplicationUpgrade,previe
  // TIERS 为全局常量数组，直接改对象字段；礼包卡片、详情、支付发放（E.boxes）均读取 t.boxes
  TIERS.forEach(t=>{if(BOXES393[t.key]!=null)t.boxes=BOXES393[t.key]});
  Object.assign(globalThis,{TIERS,render});
+})();
+
+
+/* V39.4: 网易严选商品改为「含税、包邮、到手价」：报价已含一件代发物流费，不再按 8 元/kg 另收运费；「热销商品包邮」统一改回「一件包邮」；网易严选商品显示「网易严选」+「包邮」标 */
+(function(){
+ // ---------- 1. 运费：取消 V39.2 的网易按重运费，应付 = 商品价 ----------
+ const calc394=calculate;
+ calculate=function(items){const c=calc394(items),f=+(c.shipping||c.ship||0);return {...c,ship:0,shipping:0,pay:+(c.pay-f).toFixed(2)}};
+ yxFee=()=>0;
+
+ // ---------- 2. 文案：V39.2 输出改回一件包邮 ----------
+ const FREE='一件包邮';
+ const fx=h=>typeof h!=='string'?h:h
+  .replace(/<b class="v392-ship">[\s\S]*?<\/small><\/b>/g,'<b style="color:var(--green2)">包邮</b>')
+  .replace('<b style="color:var(--green2)">热销商品包邮</b>','<b style="color:var(--green2)">包邮</b>')
+  .replace(/合计（含运费 ¥[\d.]+）/g,'合计（包邮）')
+  .replace(/· 含运费 ¥[\d.]+/g,'· 包邮')
+  .replace(/<div>网易严选代发 · 运费 8 元\/kg<small>本品约 [\d.]+kg；同一订单的网易严选商品合并计重，不足 1kg 按 1kg。/,'<div>网易严选代发 · '+FREE+'<small>价格为含税、包邮到手价。')
+  .replace('<span class="tag v392-yx-o">运费 8元/kg</span>','<span class="tag green">'+FREE+'</span>')
+  .replace(/<span class="tag v392-yx">网易严选<\/span> (?!<span class="tag v392-free">)/,'<span class="tag v392-yx">网易严选</span> <span class="tag v392-free">包邮</span> ')
+  .replace(/（网易严选商品运费 8 元\/kg）/g,'')
+  .replace(/热销商品包邮/g,FREE);
+
+ // ---------- 3. 商品卡片角标：网易严选 + 包邮 ----------
+ const gbadge394=gbadge;
+ gbadge=function(o){const h=gbadge394(o);return typeof h==='string'&&h.includes('v392-yx')&&!h.includes('v392-free')?h+'<span class="gbadge v392-free">包邮</span>':h};
+
+ // ---------- 4. 各页面 ----------
+ ['normal','detail','categories','messages','checkout','orders','orderDetail'].forEach(k=>{const f=VIEWS[k];if(f)VIEWS[k]=function(){return fx(f.apply(this,arguments))}});
+ const bar394=BARS.cart;
+ BARS.cart=function(){return fx(bar394.apply(this,arguments))};
+ const sheet394=sheet;
+ sheet=function(h,...a){return sheet394(fx(h),...a)};
+
+ // ---------- 5. 原型说明 ----------
+ NOTES.checkout=String(NOTES.checkout||'').replace(/热销商品包邮；网易严选商品运费 8 元\/kg，同单合并计重、不足 1kg 按 1kg，计入应付。/,'一件包邮；网易严选商品为含税、包邮到手价（报价已含一件代发物流费）。');
+ document.querySelectorAll('.panel li').forEach(li=>{if(li.textContent.includes('热销商品包邮'))li.textContent=li.textContent.replace(/热销商品包邮；网易严选商品运费 8 元\/kg（同单合并计重，重量为演示估算）/,'一件包邮；网易严选商品为含税、包邮到手价').replace(/热销商品包邮/g,FREE)});
+ Object.assign(globalThis,{calculate,yxFee,gbadge,sheet,render});
 })();
 
 
