@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>MoMoTown 微信商城 · V39.6 礼包赠品奢华图</title>
+<title>MoMoTown 微信商城 · V39.7 翡翠奖励与额外赠送积分</title>
 <style>
 :root{--img-header:url(i/de3ca6aad7.webp);--img-linen:url(i/fa0158a920.webp)}
 /* MoMoTown V20 — single design system. Replaces the 14 stacked style layers of V19. */
@@ -967,7 +967,7 @@ details.demo .btnrow{justify-content:flex-start;margin-top:8px}
 <div class="workspace">
   <aside class="side">
     <img class="logo" src="i/7e9a9f64ed.webp" alt="MoMoTown">
-    <div class="ver">微信自营商城 · V39.6 首期</div>
+    <div class="ver">微信自营商城 · V39.7 首期</div>
     <h1>居家好物<br>小镇相伴</h1>
     <p>微信小程序商城前端原型<br>可交互评审版</p>
     <span class="tagline">演示数据 · 无真实交易</span>
@@ -5411,6 +5411,42 @@ ${gemSvg(c,id)}<text x="150" y="160" text-anchor="middle" font-family="'Didot','
  css.textContent='.v395-item img[src^="data:image/webp"]{object-fit:cover;background:#111}.v395-sheet>img[src^="data:image/webp"]{object-fit:cover;aspect-ratio:1;max-width:340px;margin:0 auto;display:block;border-radius:16px;box-shadow:0 10px 26px rgba(0,0,0,.28)}';
  document.head.appendChild(css);
  Object.assign(globalThis,{GIFT_ITEMS,render});
+})();
+
+
+/* V39.7: 奖励口径改为「100% 翡翠奖励 + 额外赠送积分」：按档位固定比例计算（R 18%+7% / SR 21%+9% / SSR 24%+11%），不再用总额 × 70% / 30% 实时拆分；翡翠页、积分页新增奖励说明 */
+(function(){
+ // 档位奖励比例（%）：[翡翠奖励比例, 额外赠送积分比例]。以订单金额 / 好友收益为基数，后端、财务直接用此表。
+ // 由原总比例按 7:3 拆分后取整，合计不变（25 / 30 / 35 / 40）。未开通权益按 R 档演示（inactiveRate 25）。
+ const SPLIT397={25:[18,7],30:[21,9],35:[24,11],40:[28,12]};
+ const split=rate=>SPLIT397[rate]||[Math.round(rate*.7),rate-Math.round(rate*.7)];
+ TIERS.forEach(t=>{const [j,p]=split(t.rate);t.jadeRate=j;t.pointsRate=p});
+
+ // 1. 奖励到账：翡翠、积分各按固定比例计算（金额单位：分）
+ const create397=createReferralReward;
+ createReferralReward=function(kind,friend,source){
+  const before=E.rewards.length,r=create397(kind,friend,source);
+  if(!r||E.rewards.length===before)return r; // 已存在 / 无效：不重复处理
+  const [jr,pr]=split(r.rate),oldPoints=r.points;
+  r.jade=Math.round(r.base*jr)/100;r.points=Math.round(r.base*pr)/100;r.remainingPoints=r.points;r.jadeRate=jr;r.pointsRate=pr;
+  S.balance=+(S.balance-oldPoints+r.points).toFixed(2);
+  return r};
+
+ // 2. 翡翠估值（提现、按申请时档位结算）：base 为分，rate 为总比例
+ jadeCents=function(base,rate){return Math.round(base*split(rate)[0]/100)};
+ expectedJade=function(base,t){return Math.round(base*split(t.rate)[0])/100};
+
+ // 3. 前台文案：翡翠是全部奖励，积分为额外赠送；不出现比例
+ const RULES=`<div class="card v397-rules"><h3 class="sub">奖励说明</h3><div class="v397-item"><b>💎 翡翠奖励</b><ul><li>获得的翡翠可按规则申请提现。</li><li>1翡翠对应1元基础价值。</li><li>翡翠长期有效，不会因礼包到期而清零。</li></ul></div><div class="v397-item"><b>🎁 额外赠送积分</b><ul><li>获得翡翠奖励的同时，平台额外赠送积分。</li><li>积分可以兑换商城商品。</li><li>符合化债资格的用户，可享受对应档位的倍率抵债权益。</li><li>积分不可提现。</li></ul></div></div>`;
+ const jade397=VIEWS.jadeWallet;
+ VIEWS.jadeWallet=function(){return jade397().replace(/<b>翡翠到账<\/b>/g,'<b>翡翠奖励到账</b>')+RULES};
+ const ledger397=VIEWS.ledger;
+ VIEWS.ledger=function(){return ledger397().replace(/<b>积分到账<\/b>/g,'<b>额外赠送积分</b>')+RULES};
+ const review397=reviewAction;
+ reviewAction=function(a){const r=review397(a);if(a==='friendBuy')toast('好友购买并收货，翡翠奖励已到账，并额外赠送积分');if(a==='income')toast('好友收益奖励已到账，并额外赠送积分');return r};
+ Object.assign(NOTES,{jadeWallet:'奖励 = 100% 翡翠 + 平台额外赠送积分。后台按档位固定比例：R 18%+7%、SR 21%+9%、SSR 24%+11%（前台不展示比例）。',ledger:'积分为获得翡翠奖励时平台额外赠送，可兑换商品、按资格化债，不可提现。'});
+ const css=document.createElement('style');css.id='v397-style';css.textContent=`.v397-rules .v397-item+.v397-item{margin-top:12px}.v397-rules b{font-size:14px;color:var(--ink)}.v397-rules ul{margin:6px 0 0;padding-left:18px;color:var(--ink2);font-size:12.5px;line-height:1.8}`;document.head.appendChild(css);
+ Object.assign(globalThis,{createReferralReward,jadeCents,expectedJade,reviewAction});
 })();
 
 
