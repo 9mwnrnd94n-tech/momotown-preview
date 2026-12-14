@@ -5417,8 +5417,8 @@ ${gemSvg(c,id)}<text x="150" y="160" text-anchor="middle" font-family="'Didot','
 /* V39.7: 奖励口径改为「100% 翡翠奖励 + 额外赠送积分」：按档位固定比例计算（R 18%+7% / SR 21%+9% / SSR 24%+11%），不再用总额 × 70% / 30% 实时拆分；翡翠页、积分页新增奖励说明 */
 (function(){
  // 档位奖励比例（%）：[翡翠奖励比例, 额外赠送积分比例]。以订单金额 / 好友收益为基数，后端、财务直接用此表。
- // 由原总比例按 7:3 拆分后取整，合计不变（25 / 30 / 35 / 40）。未开通权益按 R 档演示（inactiveRate 25）。
- const SPLIT397={25:[18,7],30:[21,9],35:[24,11],40:[28,12]};
+ // 由原总比例按 7:3 拆分后取整，合计不变（25 / 30 / 35）。UR 未开放，暂不配置；未开通权益的计奖比例前台不展示。
+ const SPLIT397={25:[18,7],30:[21,9],35:[24,11]};
  const split=rate=>SPLIT397[rate]||[Math.round(rate*.7),rate-Math.round(rate*.7)];
  TIERS.forEach(t=>{const [j,p]=split(t.rate);t.jadeRate=j;t.pointsRate=p});
 
