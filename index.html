@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>MoMoTown 微信商城 · V39.7 翡翠奖励与额外赠送积分</title>
+<title>MoMoTown 微信商城 · V39.9 H5返回与礼包购买按钮</title>
 <style>
 :root{--img-header:url(i/de3ca6aad7.webp);--img-linen:url(i/fa0158a920.webp)}
 /* MoMoTown V20 — single design system. Replaces the 14 stacked style layers of V19. */
@@ -967,7 +967,7 @@ details.demo .btnrow{justify-content:flex-start;margin-top:8px}
 <div class="workspace">
   <aside class="side">
     <img class="logo" src="i/7e9a9f64ed.webp" alt="MoMoTown">
-    <div class="ver">微信自营商城 · V39.7 首期</div>
+    <div class="ver">微信自营商城 · V39.9 首期</div>
     <h1>居家好物<br>小镇相伴</h1>
     <p>微信小程序商城前端原型<br>可交互评审版</p>
     <span class="tagline">演示数据 · 无真实交易</span>
@@ -5447,6 +5447,113 @@ ${gemSvg(c,id)}<text x="150" y="160" text-anchor="middle" font-family="'Didot','
  Object.assign(NOTES,{jadeWallet:'奖励 = 100% 翡翠 + 平台额外赠送积分。后台按档位固定比例：R 18%+7%、SR 21%+9%、SSR 24%+11%（前台不展示比例）。',ledger:'积分为获得翡翠奖励时平台额外赠送，可兑换商品、按资格化债，不可提现。'});
  const css=document.createElement('style');css.id='v397-style';css.textContent=`.v397-rules .v397-item+.v397-item{margin-top:12px}.v397-rules b{font-size:14px;color:var(--ink)}.v397-rules ul{margin:6px 0 0;padding-left:18px;color:var(--ink2);font-size:12.5px;line-height:1.8}`;document.head.appendChild(css);
  Object.assign(globalThis,{createReferralReward,jadeCents,expectedJade,reviewAction});
+})();
+
+
+/* V39.8: 奖励口径恢复 + 礼包京喜赠品奢华图 —— 1) 作废 12-14 V39.7「100% 翡翠 + 额外赠送积分（18+7 / 21+9 / 24+11）」口径，依据 2026-12-18 业务方确认的佣金表与后台配置：分享礼包奖励 / 好友收益奖励比例 R 25% / SR 30% / SSR 35%（UR 40%），每笔奖励拆 70% 翡翠 + 30% 积分（翡翠 = 总额 × 70% 四舍五入到分，积分 = 总额 − 翡翠）；没有生效中的礼包权益不计奖（无权益比例 0%）：自己没开礼包推荐别人，直销为 0；好友没开礼包，其上层的好友收益奖励也为 0。消费者页面仍不显示比例（V38）。2) 礼包京喜赠品主图（抽纸 R / 富硒鸡蛋 SR / 三色苹果 SSR）改为奢华版，与 V39.6 网易赠品同一套视觉；湿巾、蓝牙耳机暂无素材，仍为占位图 */
+(function(){
+ // ---------- 1. 奖励口径 ----------
+ // 档位比例沿用 TIERS.rate（R 25 / SR 30 / SSR 35 / UR 40）；V39.7 加的固定翡翠 / 积分比例删除
+ TIERS.forEach(t=>{delete t.jadeRate;delete t.pointsRate});
+ // 无生效权益的计奖比例：0（原型此前按 25% 演示）
+ REWARD_CONFIG.inactiveRate=0;
+ const split398=totalCents=>{const j=Math.round(totalCents*.7);return [j,totalCents-j]};
+ // 好友是否有生效中的礼包权益（原型：好友买过礼包且在 30 个自然日权益期内）
+ const friendActive=f=>{if(!f||!f.order)return false;const o=E.referralOrders.find(o=>o.id===f.order);return !!o&&clock()<(o.completed||o.created)+30*DAY};
+ const create398=createReferralReward;
+ createReferralReward=function(kind,friend,source){
+  const existing=E.rewards.find(r=>r.sourceOrder===source.id&&r.sourceType===kind);if(existing)return existing;
+  if(!active())return null;                                   // 自己没有生效中的权益：不计奖
+  if(kind==='income'&&!friendActive(friend))return null;      // 好友没开礼包：上层好友收益奖励为 0
+  const before=E.rewards.length,r=create398(kind,friend,source);
+  if(!r||E.rewards.length===before)return r;
+  const [j,p]=split398(Math.round(r.base*r.rate)),old=r.points;  // base 元 × rate% = 分
+  r.jade=j/100;r.points=p/100;r.remainingPoints=r.points;delete r.jadeRate;delete r.pointsRate;
+  S.balance=+(S.balance-old+r.points).toFixed(2);
+  return r};
+ // 翡翠估值（提现按申请时档位结算）恢复为：总额 × 70% 四舍五入
+ jadeCents=function(base,rate){return Math.round(Math.round(base*rate/100)*.7)};
+ expectedJade=function(base,t){return Math.round(Math.round(base*t.rate)*.7)/100};
+
+ // 前台：去掉 V39.7 的「奖励说明」卡片与「翡翠奖励到账 / 额外赠送积分」字样，恢复「翡翠到账 / 积分到账」
+ const strip=h=>typeof h==='string'?h.replace(/<div class="card v397-rules">[\s\S]*$/,''):h;
+ const jade398=VIEWS.jadeWallet;
+ VIEWS.jadeWallet=function(){return strip(jade398.apply(this,arguments)).replace(/<b>翡翠奖励到账<\/b>/g,'<b>翡翠到账</b>').replace('权益未生效或已到期。奖励可继续到账，提现和消费暂停。','权益未生效或已到期，期间不产生新的奖励，提现和消费暂停。')};
+ const ledger398=VIEWS.ledger;
+ VIEWS.ledger=function(){return strip(ledger398.apply(this,arguments)).replace(/<b>额外赠送积分<\/b>/g,'<b>积分到账</b>')};
+ const review398=reviewAction;
+ reviewAction=function(a){const n=E.rewards.length,r=review398.apply(this,arguments);
+  if(a==='friendBuy'||a==='income')toast(E.rewards.length>n?(a==='income'?'好友收益奖励已到账':'好友购买并收货，奖励已到账'):'当前没有生效中的礼包权益，本次不产生奖励');
+  return r};
+ Object.assign(NOTES,{jadeWallet:'奖励 = 基数 × 档位比例（R 25% / SR 30% / SSR 35% / UR 40%），拆 70% 翡翠 + 30% 积分：翡翠 = 总额 × 70% 四舍五入到分，积分 = 总额 − 翡翠。没有生效中的礼包权益不计奖（直销与上层好友收益均为 0）。前台不展示比例。（V39.8，作废 12-14 V39.7 口径）',ledger:'积分来自奖励的 30% 部分，可兑换商品、按资格化债，不可提现；没有生效中的礼包权益时不产生奖励积分。'});
+ document.getElementById('v397-style')?.remove();
+ Object.assign(globalThis,{E,REWARD_CONFIG,createReferralReward,jadeCents,expectedJade,reviewAction});
+})();
+
+ // ---------- 2. 礼包京喜赠品奢华图（原 V39.7 本地版） ----------
+(function(){
+ // 奢华版赠品图（600×600 WebP 内嵌）；高清 PNG 见 outputs/礼包赠品图-奢华版
+ const LUX=/*JX_LUX*/{"R-1":"i/7c5493a5fb.webp","SR-3":"i/0a7c0b1ab7.webp","SSR-4":"i/c03cbfe718.webp"}/*END*/;
+ const POS={'R-1':['R',0],'SR-3':['SR',2],'SSR-4':['SSR',3]};
+ Object.entries(POS).forEach(([k,[t,i]])=>{const g=GIFT_ITEMS[t]&&GIFT_ITEMS[t][i];if(g&&LUX[k]){g.src=LUX[k];g.lux=1}});
+ Object.assign(globalThis,{GIFT_ITEMS,render});
+})();
+
+
+/* V39.9: H5返回与礼包购买按钮 —— 1) 所有二级页统一左上角「‹」返回（iOS / Android 一致，不依赖微信底部工具栏）：热区 44×44；分享链接直接打开二级页（没有上一页）也显示返回，点击回首页；从商品详情进购物车时显示返回、可回到详情；底部 Tab 一级页（首页 / 购物车 Tab / 消息 / 我的）不显示返回。2) 礼包详情购买按钮上移到「实物好礼」下方，改为大号按钮；「礼包包含」等内容移到按钮下面，底部不再有购买按钮。按钮文字与 buyGift 逻辑不变 */
+(function(){
+ // ---------- 1. 返回按钮 ----------
+ // 一级页 = 底部 Tab 的根页面（历史只有一层且是 Tab）；其余都是二级页，必须显示返回
+ const isTabRoot=()=>stack.length===1&&TABS.includes(cur().page);
+ const CART_TAB=TABS.indexOf('cart');
+
+ // 商品详情 → 购物车：作为二级页压栈（不重置历史），有返回、可回到详情；底部 Tab 点购物车仍是一级页
+ function goCartFromDetail(){
+  if(cur().page!=='detail')return go('cart');
+  hideToast();closeSheet();cur().top=$('screen').scrollTop;
+  stack.push({page:'cart',from:'detail'});render(true);
+ }
+ const detailBar398=BARS.detail;
+ BARS.detail=function(){const h=detailBar398.apply(this,arguments);return typeof h==='string'?h.replace(`onclick="go('cart')"`,'onclick="goCartFromDetail()"'):h};
+
+ const render398=render;
+ render=function(reset){render398(reset);
+  const bk=$('back');if(!bk)return;
+  // 没有上一页（例如分享链接直接打开二级页）也显示返回；back() 在只有一层时回首页
+  bk.hidden=!session||isTabRoot();
+  bk.onclick=back;
+  const hm=$('gp-home');if(hm)hm.style.left=bk.hidden?'14px':'52px';
+  // 从详情进入的购物车：底栏高亮购物车
+  if(session&&cur().page==='cart'&&stack.length>1&&CART_TAB>=0){const tb=$('tabbar');if(tb)[...tb.querySelectorAll('button')].forEach((b,j)=>b.classList.toggle('on',j===CART_TAB))}
+ };
+
+ // 评审控制台：模拟「分享链接直接打开二级页」（历史只有这一页）
+ function demoDeepLink(){if(!session)completeLogin();const o=OFFERS.find(o=>o.type==='normal'&&!o.campaign);hideToast();closeSheet();stack=[{page:'detail',offerId:o.id}];mall='normal';render(true);toast('已模拟从分享链接直接打开商品详情，点左上角返回回到首页')}
+ const render398b=render;
+ render=function(reset){render398b(reset);const root=document.querySelector('#gp-review-actions .gp-review-buttons');if(root&&!$('gp-review-deeplink')){const b=document.createElement('button');b.id='gp-review-deeplink';b.textContent='分享链接直达商品详情';b.onclick=()=>reviewAction('deepLink');root.appendChild(b)}};
+ const review398=reviewAction;
+ reviewAction=function(a){if(a==='deepLink')return demoDeepLink();return review398(a)};
+
+ // ---------- 2. 礼包详情：购买按钮挪到实物好礼下方 ----------
+ // 顺序：封面 → 档位名 / 价格 → 实物好礼 → 【立即购买】 → 礼包包含 → 权益 → 说明
+ const BUY_RE=/<button class="btn btn-primary btn-block"([^>]*onclick="buyGift\('[A-Z]+'\)"[^>]*)>([^<]*)<\/button>/;
+ const INC='<div class="card"><h3 class="sub">礼包包含</h3>';
+ const gift398=VIEWS.giftDetail;
+ VIEWS.giftDetail=function(){
+  const h=gift398.apply(this,arguments);if(typeof h!=='string')return h;
+  const m=h.match(BUY_RE);if(!m||!h.includes(INC))return h;
+  const btn=`<button class="btn btn-primary btn-block v399-buy"${m[1]}>${m[2]}</button>`;
+  return h.replace(m[0],'').replace(INC,btn+INC)};
+
+ // ---------- 3. 原型说明 ----------
+ NOTES.giftDetail='购买按钮在「实物好礼」下方（V39.9），不用滑到底；礼包包含等内容在按钮下面。'+(NOTES.giftDetail?' '+NOTES.giftDetail:'');
+ NOTES.detail=(NOTES.detail||'')+' 底部「购物车」进入的购物车页左上角有返回，可回到详情（V39.9）。右侧「分享链接直达商品详情」可体验没有上一页时返回回首页。';
+
+ const css=document.createElement('style');css.id='v399-style';
+ css.textContent='.topbar .row{padding:0 112px}.tb-back{left:2px;width:44px;height:44px;border-radius:12px}.tb-back:active{background:#0000000d}.tb-back svg{width:24px;height:24px}'
+  +'.btn.v399-buy{height:52px;min-height:52px;margin:4px 0 16px;border-radius:26px;font-size:17px;font-weight:700;letter-spacing:2px;justify-content:center;align-items:center}';
+ document.head.appendChild(css);
+ Object.assign(globalThis,{render,reviewAction,goCartFromDetail,BARS});
 })();
 
 
