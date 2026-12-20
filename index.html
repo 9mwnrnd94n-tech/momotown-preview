@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>MoMoTown 微信商城 · V39.9 H5返回与礼包购买按钮</title>
+<title>MoMoTown 微信商城 · V40 好物竞猜融入</title>
 <style>
 :root{--img-header:url(i/de3ca6aad7.webp);--img-linen:url(i/fa0158a920.webp)}
 /* MoMoTown V20 — single design system. Replaces the 14 stacked style layers of V19. */
@@ -967,7 +967,7 @@ details.demo .btnrow{justify-content:flex-start;margin-top:8px}
 <div class="workspace">
   <aside class="side">
     <img class="logo" src="i/7e9a9f64ed.webp" alt="MoMoTown">
-    <div class="ver">微信自营商城 · V39.9 首期</div>
+    <div class="ver">微信自营商城 · V40 首期</div>
     <h1>居家好物<br>小镇相伴</h1>
     <p>微信小程序商城前端原型<br>可交互评审版</p>
     <span class="tagline">演示数据 · 无真实交易</span>
@@ -5554,6 +5554,272 @@ ${gemSvg(c,id)}<text x="150" y="160" text-anchor="middle" font-family="'Didot','
   +'.btn.v399-buy{height:52px;min-height:52px;margin:4px 0 16px;border-radius:26px;font-size:17px;font-weight:700;letter-spacing:2px;justify-content:center;align-items:center}';
  document.head.appendChild(css);
  Object.assign(globalThis,{render,reviewAction,goCartFromDetail,BARS});
+})();
+
+
+/* V40: 好物竞猜融入 —— 把 V26 竞猜板块接回当前商城：底栏「敬请期待」替换为「竞猜大厅」（同款线性图标 + LIVE 角标，购物车仍在第 2 位）；30 人开盘 / 不足流盘（流盘处理可配置）；团长开盘（平台话题库选题、推广链接当次归因、按带来人数 2/5/6/10% 分档，佣金占比进倍数公式，替代固定 5%）；件数 1–10、每话题限 1 次、截止锁定倍数；结果页（猜中 = 件数 × 截止倍数，一位小数向下取；未中可提货或 6 折兑换）；主单 + 赠品拆单；竞猜订单不返积分；我的竞猜、我的页入口、订单识别；竞猜总开关（评审控制台，关闭后恢复「敬请期待」并隐藏全部竞猜入口）。消费者页面不出现佣金、毛利、平台利润等内部口径，只在评审控制台展示 */
+(function(){
+ // ---------- 0. 后台参数（对应《融入说明》§9；【待确认】项见 V40 修改说明） ----------
+ const CFG=globalThis.GUESS_CFG={
+  enabled:true,            // 竞猜总开关：原型默认开启便于演示；正式环境法务结论前关闭
+  leaderEnabled:true,      // 团长开盘开关：同上
+  minOpen:30,              // 开盘人数门槛（融入说明 §5、§9）
+  maxQty:10,               // 每单件数上限
+  reserve:.10,             // 平台盘口抽成
+  fee:.006,                // 支付手续费（12-02 为演示取值，【待确认】）
+  tiers:[{min:0,rate:.02},{min:100,rate:.05},{min:500,rate:.06},{min:1000,rate:.10}], // 团长按带来人数分档
+  marginMin:.40,marginMax:.45, // 参与商品毛利区间
+  exchangeFloor:.40,       // 兑换池毛利门槛（【待确认】）
+  loserRate:.6,            // 未中改兑换折算
+  maxOdds:20,              // 倍数上限（下限 1）
+  flowMode:'toLoot',       // 流盘处理：toLoot = 所购件数转入竞猜所得、不退款（融入说明 §5，待法务）；refund = 全额退款（备选）
+  flowCommission:false,    // 流盘时团长是否计佣金（文档未写，【待确认】）
+  leaderShowCommission:false, // 团长端是否展示佣金比例与预计佣金（【待确认】；默认不展示）
+  exBadge:'detail'         // 「可兑换」标位置：detail = 只在详情/兑换页（保留 V39.4 卡片角标）；card = 卡片角标（【待确认】）
+ };
+ function syncGC(){Object.assign(GC,{commission:0,maxQty:CFG.maxQty,reserve:CFG.reserve,fee:CFG.fee,floor:CFG.exchangeFloor,loserRate:CFG.loserRate,maxOdds:CFG.maxOdds,marginMin:CFG.marginMin,marginMax:CFG.marginMax});LAUNCH.minOpen=CFG.minOpen}
+ syncGC();
+ const E40=globalThis.E40={mgTab:'全部'};
+ Object.assign(names,{theme:'竞猜大厅',guessExchange:'所得兑换',guessDetail:'话题详情',myGuess:'我的竞猜',leader:'团长开盘',guessResult:'竞猜结果'});
+ GUESS_PAGES.push('myGuess','leader','guessResult');
+ const sum=a=>a.reduce((n,x)=>n+x,0);
+
+ // ---------- 1. 团长与话题（演示数据） ----------
+ const ME={code:'L-ME',name:'我（演示团长）'};
+ TOPICS[1].leader={code:'L8801',name:'小镇团长阿柚',brought:120,linkUnits:160,flagged:0};
+ TOPICS[2].leader={code:'L8802',name:'周末收纳控',brought:520,linkUnits:560,flagged:6};
+ function addTopic(d){const i=TOPICS.length,t=Object.assign({},d,{bets:d.bets.slice(),prevBets:d.bets.slice()});
+  Object.assign(t,{sku:'guess-entry-'+i,price:entryPrice(t.buy),closed:false,odds:null,lockedBets:null,result:null,closeAt:Date.now()+t.closeIn*3600e3});
+  TOPICS.push(t);OFFERS.push({id:t.sku,pid:t.buy,type:'normal',price:t.price,campaign:false,privateGuess:true});return i}
+ // 小盘口：演示 30 人门槛与流盘
+ addTopic({mode:'天气预测',tag:'生活话题',title:'本周六北京白天会下雨吗？',options:['会下雨','不会下雨'],buy:9,bets:[9,6],closeIn:20,note:'以中国气象局当日实况为准（演示话题）。',source:'https://www.cma.gov.cn/',leader:{code:'L8801',name:'小镇团长阿柚',brought:12,linkUnits:13,flagged:0}});
+ // 平台话题库（首批合作团长从这里选题开盘）
+ const TOPIC_LIB=globalThis.TOPIC_LIB=[
+  {mode:'赛果预测',tag:'体育赛事',title:'2027 女足世界杯决赛会进入加时吗？',options:['90 分钟内决出胜负','进入加时或点球'],buy:13,bets:[8,5],closeIn:48,note:'以 FIFA 公布的正式比赛记录为准。',source:'https://www.fifa.com/'},
+  {mode:'票房预测',tag:'影视娱乐',title:'春节档票房冠军首周末能破 10 亿吗？',options:['能破 10 亿','破不了'],buy:14,bets:[6,7],closeIn:36,note:'以国家电影专资办公布的数据为准。',source:'https://www.zgdypw.cn/'}
+ ];
+
+ // ---------- 2. 团长佣金占比进倍数公式（替代固定 5%） ----------
+ let ATTR=null; // 当次进入的团长归因（只在本次访问内有效）
+ (()=>{const q=new URLSearchParams(location.search),c=q.get('leader'),ti=q.get('topic');if(c&&/^[A-Z0-9-]{2,16}$/.test(c))ATTR={code:c,topic:ti!=null&&/^\d+$/.test(ti)?+ti:null}})();
+ const rateFor=n=>CFG.tiers.filter(x=>n>=x.min).reduce((r,x)=>x.rate,0);
+ const tierNo=n=>CFG.tiers.filter(x=>n>=x.min).length;
+ const paidEntries=t=>[...entries].filter(([id,e])=>TOPICS[e.topic]===t&&findOrder(id)?.state==='已支付');
+ function linkStats(t,extraQ=0,via=false){if(!t.leader)return {people:0,units:0};const mine=paidEntries(t).filter(([,e])=>e.viaLeader);return {people:t.leader.brought+mine.length+(via?1:0),units:t.leader.linkUnits+sum(mine.map(([id,e])=>eQty(id,e)))+(via?extraQ:0)}}
+ const viaNow=t=>!!(ATTR&&t.leader&&ATTR.code===t.leader.code&&CFG.leaderEnabled);
+ function liveShare(t,extraQ=0,via=false){if(!t.leader)return 0;const ls=linkStats(t,extraQ,via),tot=sum(stakes(t))+extraQ;return tot?rateFor(ls.people)*ls.units/tot:0}
+ oddsFor=function(t,k,bets,share){
+  const live=stakes(t);bets=bets||t.lockedBets||live;
+  if(share==null){if(t.lockedShare!=null&&(bets===t.lockedBets||t.closed))share=t.lockedShare;else{const extra=Math.max(0,sum(bets)-sum(live));share=liveShare(t,extra,extra>0&&viaNow(t))}}
+  const total=sum(bets),s=bets[k]/total;if(!s)return CFG.maxOdds;
+  const m=gmargin(t),cWin=Math.max(1-m,1-CFG.exchangeFloor),cLose=Math.max(1-m,CFG.loserRate*(1-CFG.exchangeFloor));
+  const odds=(1-share-CFG.fee-CFG.reserve-(1-s)*cLose)/(cWin*s);
+  return Math.max(1,Math.min(CFG.maxOdds,floor1(odds)))};
+ // 内部口径：每个答案开出时的平台留存（控制台与测试用）
+ function guessBook(t){const b=t.lockedBets||stakes(t),tot=sum(b),share=t.lockedShare!=null?t.lockedShare:liveShare(t),m=gmargin(t),cWin=Math.max(1-m,1-CFG.exchangeFloor),cLose=Math.max(1-m,CFG.loserRate*(1-CFG.exchangeFloor));
+  return t.options.map((_,k)=>{const od=oddsFor(t,k,b,share),s=b[k]/tot;return +(1-share-CFG.fee-(s*od*cWin+(1-s)*cLose)).toFixed(4)})}
+
+ // ---------- 3. 截止：30 人门槛、流盘 ----------
+ closeTopic=function(i){
+  const t=TOPICS[i];if(!t||t.closed)return;
+  for(const [id,e] of [...entries])if(e.topic===i&&findOrder(id)?.state==='待付款')cancelOrder(id);
+  if(heads(t)<CFG.minOpen)return flowTopic(i);
+  t.lockedShare=liveShare(t);t.lockedBets=stakes(t);t.odds=t.options.map((_,k)=>oddsFor(t,k,t.lockedBets,t.lockedShare));t.closed=true;
+  render();toast('已截止，倍数锁定：'+t.odds.map(x=>'×'+x).join(' / '))};
+ function flowTopic(i){
+  const t=TOPICS[i];t.lockedBets=stakes(t);t.lockedShare=0;t.closed=true;t.flowed=true;t.flowMode=CFG.flowMode;t.flowAt=now();
+  let mine=false;
+  for(const [id,e] of paidEntries(t)){
+   const o=findOrder(id),x=o.items[0],q=entryQty(id);e.q=q;e.flowed=true;mine=true;
+   if(CFG.flowMode==='refund'){remaining(x).forEach(u=>u.refunded=true);INVENTORY[x.sku]+=q;x.status='已退款（未开盘）';x.rewardState='未开盘，已全额原路退回（模拟）'}
+   else{x.status='已转入竞猜所得';loot.push({id:'W'+(serial++),pid:t.buy,price:t.price,qty:q,lost:false,flow:true,src:'未开盘转入',topic:i,order:id,date:today(),status:'待提货',rest:null})}
+  }
+  t.settle={people:linkStats(t).people,rate:CFG.flowCommission?rateFor(linkStats(t).people):0,turnover:r2(linkStats(t).units*t.price)};t.settle.commission=r2(t.settle.rate*t.settle.turnover);
+  render();
+  if(mine)sheet(`<h2>本话题未开盘</h2><p class="muted" style="margin:10px 0 14px;line-height:1.8">「${esc(t.title)}」截止时参与人数不足 ${CFG.minOpen} 人，本话题不开盘。${flowText()}</p><button class="btn btn-primary btn-block" onclick="${CFG.flowMode==='refund'?'closeSheet()':"go('guessRewards')"}">${CFG.flowMode==='refund'?'我知道了':'去竞猜所得'}</button>`,'未开盘通知');
+  else toast('参与人数不足 '+CFG.minOpen+' 人，本话题未开盘')}
+ const flowText=()=>CFG.flowMode==='refund'?'你的订单已全额原路退回。':'你购买的商品已全部转入竞猜所得，可提货或兑换其他商品（按参与价计，不打折）。';
+ const pub40=publishTopic;let LAST_REVEAL=null;
+ publishTopic=function(i,k){const t=TOPICS[i];if(t.flowed)return toast('本话题未开盘，无需公布结果');
+  const mine=paidEntries(t)[0];LAST_REVEAL=mine?mine[0]:null;pub40(i,k);
+  if(t.result!=null&&!t.settle){const ls=linkStats(t);t.settle={people:ls.people,rate:rateFor(ls.people),turnover:r2(ls.units*t.price)};t.settle.commission=r2(t.settle.rate*t.settle.turnover)}};
+ // 揭晓弹窗加「查看结果详情」
+ new MutationObserver(()=>{const r=$('overlay').querySelector('.reveal:not(.stage)');if(r&&LAST_REVEAL&&!r.querySelector('.v40-rlink')){const id=LAST_REVEAL,b=document.createElement('button');b.className='link v40-rlink';b.textContent='查看结果详情 ›';b.onclick=()=>go('guessResult',{orderId:id});r.appendChild(b)}}).observe($('overlay'),{childList:true});
+
+ topicState=function(id){const e=entries.get(id),t=e&&TOPICS[e.topic];if(t&&t.flowed&&e.flowed)return t.flowMode==='refund'?'未开盘 · 已退款':'未开盘 · 已转入竞猜所得';if(!e)return '已退出';const o=findOrder(id);if(o?.state!=='已支付')return '待付款';if(t.result==null)return t.closed?'已截止 · 待公布':'竞猜中';return e.choice===t.result?'猜中':'未猜中'};
+ hallStatus=function(t){return t.flowed?['未开盘','done']:t.result!=null?['已揭晓','done']:t.closed?['待揭晓','wait']:tleft(t)<3*3600e3?['即将截止','urgent']:people(t)>=1000?['火热','hot']:['新','new']};
+ whRows=function(){
+  const pending=[...entries].filter(([id,e])=>findOrder(id)?.state==='已支付'&&TOPICS[e.topic].result==null&&!e.flowed)
+   .map(([id,e])=>{const t=TOPICS[e.topic],q=eQty(id,e);return {id:'E'+id,pid:t.buy,qty:q,value:r2(t.price*q),src:(t.closed?'已截止':'竞猜中')+' · '+t.options[e.choice],date:findOrder(id).paidAt?.split(' ')[0]||today(),status:'竞猜中',topic:e.topic}});
+  return [...pending,...loot.filter(w=>w.status!=='已提货').map(w=>({...w,value:w.status==='已兑换'?w.worth:lootValue(w)}))].reverse()};
+ // 流盘订单也可走质量问题退货（结果公布前已转入竞猜所得的商品）
+ const sgr40=startGuessReturn;
+ startGuessReturn=function(id){const e=entries.get(id);if(!(e&&e.flowed&&TOPICS[e.topic].flowMode!=='refund'))return sgr40(id);
+  const o=findOrder(id),x=o.items[0];if(!remaining(x).length)return toast('该竞猜订单已退款');const c=guessReturnCalc(id);if(!c.shipped&&!c.held)return toast('参与商品已全部兑换，请对兑换所得的商品联系客服处理');if(activeAfterSale(id,x.lineId))return toast('请先处理当前售后');
+  refundOrder=id;refundLine=x.lineId;refundQty=1;refundType='退货退款';refundReason='';refundDetail='';refundEvidence=false;refundGuess=true;go('refund')};
+
+ // ---------- 4. 下单：每话题限 1 次、当次归因、不返积分 ----------
+ const gc40=guessCheckout;
+ guessCheckout=function(){if(!FEATURE.guess)return toast('竞猜暂未开放');const i=cur().topic;if(topicEntry(i))return toast('每个话题限参与 1 次');return gc40()};
+ const co40=createOrder;
+ createOrder=function(silent=false){const g=CK.guess;if(g){if(!FEATURE.guess)return toast('竞猜暂未开放');if(topicEntry(g.topic))return toast('每个话题限参与 1 次')}
+  const o=co40(silent);if(o&&g&&entries.has(o.id)){const t=TOPICS[g.topic],e=entries.get(o.id);e.viaLeader=viaNow(t);e.leader=e.viaLeader?t.leader.code:null}return o};
+ const pay40=payOrder;
+ payOrder=function(id){const o=pay40(id);if(o&&entries.has(o.id))o.items.forEach(x=>x.rewardState='竞猜订单不返积分 · 公布结果后进入竞猜所得');return o};
+
+ // ---------- 5. 页面 ----------
+ const ruleExtra=()=>`<h3>开盘条件</h3><p>截止时本话题参与满 ${CFG.minOpen} 人才开盘；不足 ${CFG.minOpen} 人不开盘，${CFG.flowMode==='refund'?'订单全额原路退回':'所购件数直接转入竞猜所得，可提货或兑换（不退款）'}。</p><h3>积分</h3><p>竞猜订单不返积分。</p>`;
+ hallRules=function(){sheet(RULES_HTML().replace('<h3>订单怎么记</h3>',ruleExtra()+'<h3>订单怎么记</h3>'),'竞猜规则与退货公告')};
+ // 竞猜大厅：V23 版块顺序 + 我的竞猜 / 团长开盘入口 + 参与好物（接商品购买路径）+ 未开盘话题
+ const hall40=VIEWS.theme;
+ VIEWS.theme=function(){let h=hall40();
+  const links=`<div class="v40-hlinks"><button onclick="go('myGuess')">${icon('trophy')}我的竞猜${myOpen()?`<i>${myOpen()}</i>`:''}</button>${CFG.leaderEnabled?`<button onclick="go('leader')">${icon('users')}团长开盘</button>`:''}</div>`;
+  h=h.replace('<div class="hcats">',links+'<div class="hcats">');
+  const goods=TOPICS.map((t,i)=>[t,i]).filter(([t])=>!t.closed);
+  const gsec=`<div class="hsec"><h2><i></i>参与好物<small>买好物，顺手猜一把</small></h2></div><div class="v40-hgoods">${goods.map(([t,i])=>{const p=product(t.buy),of=offer('normal-'+p.id);return `<div class="v40-hg"><span class="ph"${of?` onclick="viewOffer('${of.id}')"`:''}>${img(p.id)}</span><b>${esc(pname(p))}</b><small>参与价 ¥${money(t.price)}</small><button onclick="quickGuess(${i})">${icon('bolt')}买它参与</button></div>`}).join('')}</div>`;
+  const fl=TOPICS.map((t,i)=>[t,i]).filter(([t])=>t.flowed);
+  const fsec=fl.length?`<div class="hrecent">${fl.map(([t,i])=>`<button onclick="openTopic(${i})"><span class="dot"></span><span><b>${esc(t.title.split('，')[0])}</b><small>参与不足 ${CFG.minOpen} 人 · 未开盘</small></span><em>›</em></button>`).join('')}</div>`:'';
+  return h.replace('<button class="hnotice"',fsec+gsec+'<button class="hnotice"')};
+ const myOpen=()=>[...entries].filter(([id,e])=>findOrder(id)?.state==='已支付'&&TOPICS[e.topic].result==null&&!e.flowed).length;
+ // 话题详情：开盘进度、团长、未开盘状态、结果入口
+ const gd40=VIEWS.guessDetail;
+ VIEWS.guessDetail=function(){const i=cur().topic,t=TOPICS[i];if(!t)return emptyBox('trophy','话题不存在','');let h=gd40();const e=topicEntry(i),n=heads(t);
+  if(t.leader)h=h.replace(`<small>${t.tag} · ${t.mode}</small>`,`<small>${t.tag} · ${t.mode} · 团长 ${esc(t.leader.name)} 开盘</small>`);
+  let bar='';
+  if(!t.closed){const ok=n>=CFG.minOpen,pct=Math.min(100,n/CFG.minOpen*100);bar=`<div class="v40-open ${ok?'ok':''}"><div class="row"><b>${icon('users')}已有 ${n.toLocaleString()} 人参与</b><span>${ok?`已满 ${CFG.minOpen} 人，截止后正常开盘`:`还差 ${CFG.minOpen-n} 人开盘`}</span></div>${ok?'':`<i><em style="width:${pct}%"></em></i><small>截止时不足 ${CFG.minOpen} 人不开盘，${CFG.flowMode==='refund'?'订单全额退回':'所购件数转入竞猜所得'}</small>`}</div>`}
+  if(t.flowed){const mine=e&&e[1].flowed;bar=`<div class="resbox v40-flow"><h3>${icon('clock')} 本话题未开盘</h3><p>截止时参与 ${n.toLocaleString()} 人，不足 ${CFG.minOpen} 人。${mine?flowText():'本话题已停止参与。'}</p>${mine?`<div class="btnrow" style="justify-content:flex-start">${t.flowMode==='refund'?'':`<button class="btn btn-primary btn-sm" onclick="go('guessRewards')">去竞猜所得</button>`}<button class="btn btn-ghost btn-sm" onclick="go('guessResult',{orderId:'${e[0]}'})">查看结果</button></div>`:''}</div>`;
+   h=h.replace(/<div class="myticket">[\s\S]*?(?=<div class="card">)/,'').replace(/<details class="demo" open><summary>公布结果演示[\s\S]*?<\/details>/,'')}
+  h=h.replace(/(<\/a><\/div>)/,'$1'+bar);
+  if(t.result!=null&&e&&findOrder(e[0]).state==='已支付')h=h.replace('<div class="card"><div class="row" style="margin-bottom:8px">',`<button class="btn btn-ghost btn-block v40-resbtn" onclick="go('guessResult',{orderId:'${e[0]}'})">查看竞猜结果详情 ›</button><div class="card"><div class="row" style="margin-bottom:8px">`);
+  return h};
+ // 结果页
+ VIEWS.guessResult=function(){const id=cur().orderId,o=findOrder(id),e=entries.get(id);if(!o||!e)return `<div class="card">${emptyBox('trophy','暂无竞猜结果','',`<br><button class="btn btn-primary btn-sm" onclick="go('theme')">去竞猜大厅</button>`)}</div>`;
+  const t=TOPICS[e.topic],p=product(t.buy),q=eQty(id,e),paidC=o.items[0].units.reduce((n,u)=>n+u.cash,0);
+  const head=(cls,h2,sub)=>`<div class="v40-rhead ${cls}"><small>${esc(t.tag)} · ${esc(t.title)}</small><h2>${h2}</h2><p>${sub}</p></div>`;
+  const kv=(a,b)=>`<div class="kv"><span>${a}</span><b>${b}</b></div>`;
+  const tail=`<div class="card"><h3 class="sub">订单与售后</h3>${kv('订单类型','竞猜订单（主单 + 赠品）')}${kv('主单','参与商品 '+q+' 件 · 实付 ¥'+yuan(paidC))}<p class="muted">竞猜订单不返积分。截止后不支持 7 天无理由，只接受质量问题退货；猜中的须连同赠品一起退回，已兑换的价值从退款中扣减。</p><button class="link" onclick="showOrder('${id}')">查看订单 ›</button></div>`;
+  if(e.flowed)return head('grey','本话题未开盘',`截止时参与人数不足 ${CFG.minOpen} 人`)+`<div class="card">${kv('我的选择',esc(t.options[e.choice]))}${kv('参与件数',q+' 件')}${kv('处理方式',t.flowMode==='refund'?'全额原路退回':q+' 件转入竞猜所得')}<p class="muted">${flowText()}</p></div>${t.flowMode==='refund'?'':`<div class="stack"><button class="btn btn-primary btn-block btn-lg" onclick="go('guessRewards')">去竞猜所得提货</button></div>`}`+tail;
+  if(t.result==null)return head('','等待公布结果',t.closed?'已截止，倍数已锁定':'竞猜中，截止前倍数实时变化')+`<div class="card">${kv('我的选择',esc(t.options[e.choice]))}${kv('参与件数',q+' 件')}${kv(t.closed?'截止倍数':'当前倍数','×'+oddsNow(t,e.choice))}</div><button class="btn btn-ghost btn-block" onclick="openTopic(${e.topic})">查看话题</button>`+tail;
+  const od=t.odds[t.result],won=e.choice===t.result,n=winUnits(q,od);
+  if(won)return head('win',`${icon('trophy')} 恭喜猜中`,`正确答案：${esc(t.options[t.result])}`)+`<div class="card v40-calc"><div class="v40-eq"><span><b>${q}</b><small>参与件数</small></span><i>×</i><span><b>${od}</b><small>截止倍数</small></span><i>=</i><span class="hl"><b>${vfmt(n)}</b><small>件 ${esc(pname(p))}</small></span></div><p class="muted">件数保留一位小数、向下取。</p>${kv('主单（所购）',q+' 件')}${kv('赠品（猜中多得）',vfmt(r2(n-q))+' 件 · 记 0 元')}${kv('价值（按参与价）','¥'+vfmt(n*t.price))}<p class="muted">已放入「竞猜所得」：整件可提货，不足 1 件的部分可兑换其他商品。</p></div><div class="stack"><button class="btn btn-primary btn-block btn-lg" onclick="go('guessRewards')">去竞猜所得提货</button><div class="btnrow"><button class="btn btn-ghost" onclick="go('guessExchange')">兑换其他商品</button><button class="btn btn-ghost" onclick="go('theme')">再猜一场</button></div></div>`+tail;
+  return head('lose','这次没猜中',`正确答案：${esc(t.options[t.result])}`)+`<div class="card">${kv('我的选择',esc(t.options[e.choice]))}${kv('所得',q+' 件 '+esc(pname(p)))}<div class="v40-lose"><b>没猜中可以提货，或按 6 折兑换其他商品</b><p>· 直接提货：${q} 件照常发货，不打折<br>· 兑换其他商品：按参与价 6 折折算，<s>¥${vfmt(t.price*q)}</s> → 可兑换价值 ¥${vfmt(t.price*q*CFG.loserRate)}</p></div></div><div class="stack"><button class="btn btn-primary btn-block btn-lg" onclick="go('guessRewards')">去提货</button><div class="btnrow"><button class="btn btn-ghost" onclick="go('guessExchange')">6 折兑换其他商品</button><button class="btn btn-ghost" onclick="go('theme')">再来一场</button></div></div>`+tail};
+ // 我的竞猜
+ VIEWS.myGuess=function(){const tab=E40.mgTab,all=[...entries].filter(([id])=>findOrder(id)&&!['已取消','已关闭'].includes(findOrder(id).state)).reverse();
+  const grp=([id,e])=>{const t=TOPICS[e.topic];return e.flowed?'未开盘':t.result!=null?'已揭晓':'竞猜中'};
+  const list=all.filter(x=>tab==='全部'||grp(x)===tab);
+  return `<div class="tabs">${['全部','竞猜中','已揭晓','未开盘'].map(x=>`<button class="${tab===x?'on':''}" onclick="E40.mgTab='${x}';render()">${x}</button>`).join('')}</div>
+  ${list.map(([id,e])=>{const o=findOrder(id),t=TOPICS[e.topic],p=product(t.buy),q=eQty(id,e)||o.items[0].q,st=topicState(id),od=t.flowed?null:t.result!=null||t.closed?t.odds?.[e.choice]:oddsNow(t,e.choice);
+   const got=t.result!=null?(e.choice===t.result?winUnits(q,t.odds[t.result]):q):null;
+   return `<div class="card v40-mg"><div class="ohead"><span class="ctag2">${esc(t.tag)}</span><b class="${['猜中'].includes(st)?'win':''}">${st}</b></div><div class="v40-mgb" role="button" tabindex="0" onclick="openTopic(${e.topic})"><span class="ph">${img(p.id)}</span><span><b>${esc(t.title)}</b><small>我的选择 ${esc(t.options[e.choice])} · ${q} 件${od?` · ${t.closed?'截止':'当前'}倍数 ×${od}`:''}</small>${got!=null?`<small class="g">所得 ${vfmt(got)} 件，已放入竞猜所得</small>`:''}</span></div><div class="btnrow">${o.state==='待付款'?`<button class="btn btn-primary btn-sm" onclick="paySheet('${id}')">去支付</button>`:''}<button class="btn btn-ghost btn-sm" onclick="showOrder('${id}')">查看订单</button>${t.result!=null||e.flowed?`<button class="btn btn-primary btn-sm" onclick="go('guessResult',{orderId:'${id}'})">查看结果</button>`:`<button class="btn btn-ghost btn-sm" onclick="openTopic(${e.topic})">查看话题</button>`}</div></div>`}).join('')||`<div class="card">${emptyBox('trophy',tab==='全部'?'还没有参与竞猜':'暂无'+tab+'的竞猜','',`<br><button class="btn btn-primary btn-sm" onclick="go('theme')">去竞猜大厅</button>`)}</div>`}
+  <button class="lootentry" onclick="go('guessRewards')"><span class="ic">${icon('box')}</span><span><b>竞猜所得</b><p>猜中、未中、未开盘转入的商品都在这里，可提货或兑换</p></span>${icon('right')}</button>`};
+ // 团长开盘（团长端）
+ function leaderTopics(code){return TOPICS.map((t,i)=>[t,i]).filter(([t])=>t.leader&&t.leader.code===code)}
+ VIEWS.leader=function(){
+  if(!CFG.leaderEnabled)return `<div class="soonpage"><span class="sp-orb">${icon('users')}</span><h2>团长开盘暂未开放</h2><p>开放后，合作团长可以从平台话题库选题开盘。</p><button class="btn btn-primary btn-block btn-lg" onclick="go('theme')">回竞猜大厅</button></div>`;
+  const mine=leaderTopics(ME.code),stats=mine.map(([t])=>linkStats(t)),ppl=sum(stats.map(s=>s.people)),turn=sum(mine.map(([t],k)=>stats[k].units*t.price));
+  const row=([t,i],k)=>{const s=stats[k],[st]=hallStatus(t),no=tierNo(s.people);return `<div class="v40-lt"><div class="row"><b>${esc(t.title)}</b><span class="tag ${t.closed?'grey':''}">${st}</span></div><p class="muted">带来 ${s.people} 人 · 带来成交 ¥${money(s.units*t.price)} · 当前第 ${no} 档 · 盘口共 ${heads(t)} 人${CFG.leaderShowCommission?` · 佣金比例 ${Math.round(rateFor(s.people)*100)}% · 预计佣金 ¥${money(rateFor(s.people)*s.units*t.price)}`:''}</p><div class="btnrow"><button class="btn btn-ghost btn-sm" onclick="leaderLink(${i})">${icon('link')}推广链接</button><button class="btn btn-primary btn-sm" onclick="openTopic(${i})">查看盘口</button></div></div>`};
+  const lib=TOPIC_LIB.map((x,k)=>[x,k]).filter(([x])=>!x.opened);
+  return `<div class="v40-lhead"><small>LEADER · ${esc(ME.name)}</small><h2>团长开盘</h2><p>从平台话题库选题开盘，盘口对全平台开放</p><div class="v40-lstats"><span><b>${mine.length}</b>我的盘口</span><span><b>${ppl}</b>带来人数</span><span><b>¥${money(turn)}</b>带来成交</span></div></div>
+  <div class="card"><h3 class="sub">我的盘口</h3>${mine.map(row).join('')||'<p class="muted">还没有开盘，可从下方话题库选题。</p>'}</div>
+  <div class="card"><h3 class="sub">平台话题库</h3>${lib.map(([x,k])=>`<div class="v40-lt"><div class="row"><b>${esc(x.title)}</b><span class="tag green">${esc(x.tag)}</span></div><p class="muted">${esc(x.options.join(' / '))} · 参与商品 ${esc(pname(product(x.buy)))}</p><button class="btn btn-primary btn-sm" onclick="openLeaderTopic(${k})">选题开盘</button></div>`).join('')||'<p class="muted">话题库已全部开盘，平台会持续补充新话题。</p>'}</div>
+  <div class="card"><h3 class="sub">自定话题</h3><p class="muted">后期开放：团长自定话题，平台审核通过后上线。</p><button class="btn btn-ghost btn-block" disabled>自定话题（后期开放）</button></div>
+  <div class="card"><h3 class="sub">开盘说明</h3><p class="muted">· 归因只算当次进入：用户从你的推广链接进入后，在本次访问中下单才计入你带来的人数<br>· 截止时盘口参与满 ${CFG.minOpen} 人才开盘，不足 ${CFG.minOpen} 人不开盘<br>· 档位按你带来的人数确定，公布结果后与平台按月对账<br>· 同设备、同支付账号、同收货地址的关联账号不计入带来人数</p></div>`};
+ function openLeaderTopic(k){const x=TOPIC_LIB[k];if(!x||x.opened)return;if(!CFG.leaderEnabled)return toast('团长开盘暂未开放');x.opened=true;const i=addTopic({...x,leader:{code:ME.code,name:ME.name,brought:0,linkUnits:0,flagged:0}});toast('已开盘，盘口对全平台开放');go('guessDetail',{topic:i})}
+ function leaderLink(i){const t=TOPICS[i],u=location.href.split(/[?#]/)[0]+'?leader='+encodeURIComponent(t.leader.code)+'&topic='+i;sheet(`<h2>推广链接</h2><p class="muted" style="margin:8px 0">好友通过这个链接进入，在本次访问中参与才计入你带来的人数。</p><input class="gp-input" readonly value="${esc(u)}" onclick="this.select()"><button class="btn btn-primary btn-block" onclick="navigator.clipboard?.writeText('${u}').then(()=>toast('链接已复制'),()=>toast('请长按复制'))">复制链接</button>`,'推广链接')}
+ // 付款页：竞猜参与单补充开盘与积分说明
+ const ck40=VIEWS.checkout;
+ VIEWS.checkout=function(){let h=ck40();const g=CK.guess;if(!g)return h;const t=TOPICS[g.topic];
+  return h.replace('<p class="gck-r">',`<p class="gck-r v40-ckr">${viaNow(t)?`来自团长 ${esc(t.leader.name)} 的分享 · `:''}截止时满 ${CFG.minOpen} 人开盘，不足则${CFG.flowMode==='refund'?'全额退回':'所购件数转入竞猜所得'}；竞猜订单不返积分。</p><p class="gck-r">`)};
+ // 商品卡片角标：保留 V39.4（热销 / 包邮 / 网易严选）；「可兑换」默认只在详情与兑换页
+ const gb40=gbadge;
+ gbadge=function(o){const g=FEATURE.guess;let h;FEATURE.guess=false;try{h=gb40(o)}finally{FEATURE.guess=g}
+  if(g&&CFG.exBadge==='card'&&o.type==='normal'&&!o.campaign&&!o.privateGuess&&exchangeable(o.pid))h+=`<button class="gbadge ex v40-ex" aria-label="用竞猜所得一键兑换" onclick="event.stopPropagation();quickExchange(${o.pid})">${icon('gift')}可兑换</button>`;return h};
+ const dt40=VIEWS.detail;
+ VIEWS.detail=function(){return dt40().replace(/<div class="card exrow"><span class="gbadge hot static">[\s\S]*?不参与竞猜所得兑换<\/span><\/div>/,'')};
+ // 我的：我的竞猜入口
+ const mine40=VIEWS.mine;
+ VIEWS.mine=function(){const h=mine40();if(!FEATURE.guess)return h;const w=myOpen(),pend=exHoldings().length,badge=n=>n?`<i class="badge">${n}</i>`:'';
+  const card=`<div class="card v40-myguess"><div class="row"><h3 class="sub" style="margin:0">我的竞猜</h3><button class="muted" onclick="go('myGuess')">全部竞猜 ›</button></div><div class="icongrid v40-g4"><button onclick="E40.mgTab='竞猜中';go('myGuess')">${icon('trophy')}竞猜中${badge(w)}</button><button onclick="go('guessRewards')">${icon('box')}待提货所得${badge(pend)}</button><button onclick="go('guessExchange')">${icon('gift')}所得兑换</button>${CFG.leaderEnabled?`<button onclick="go('leader')">${icon('users')}团长开盘</button>`:`<button onclick="go('theme')">${icon('bolt')}竞猜大厅</button>`}</div></div>`;
+  return h.replace('<div class="mallduo">',card+'<div class="mallduo">')};
+ // 订单列表 / 详情：识别竞猜订单（主单 + 赠品）
+ const ords40=VIEWS.orders;
+ VIEWS.orders=function(){return ords40().replace(/<button onclick="showOrder\('([^']+)'\)">([^<]+) ›<\/button>/g,(m,id)=>entries.has(id)?m+'<span class="tag v40-gtag">竞猜订单</span>':m).replace(/ · 竞猜参与单/g,' · 主单 + 赠品')};
+ const lc40=lineCard;
+ lineCard=function(o,x){let h=lc40(o,x);const e=entries.get(o.id);if(!e)return h;const t=TOPICS[e.topic],q=eQty(o.id,e)||x.q,paid=yuan(x.units.reduce((n,u)=>n+u.cash,0));
+  const gift=e.won&&t.odds?r2(winUnits(q,t.odds[t.result])-q):0;
+  const note=`<p class="splitnote">竞猜订单 · 主单：参与商品 ${q} 件 · 实付 ¥${paid}${e.won?`<br>赠品：猜中多得 ${vfmt(gift)} 件 · 记 0 元（退主品须一并退回）`:t.result!=null?'<br>赠品：无（未猜中）':e.flowed?'<br>赠品：无（未开盘）':'<br>赠品：公布结果后生成（猜中多得的件数，记 0 元）'}</p>`;
+  h=/<p class="splitnote">/.test(h)?h.replace(/<p class="splitnote">[\s\S]*?<\/p>/,note):h.replace(/<\/div>$/,note+'</div>');
+  if(e.flowed&&t.flowMode!=='refund'&&remaining(x).length&&!activeAfterSale(o.id,x.lineId)&&!/质量问题退货/.test(h))h=h.replace('<div class="btnrow">',`<div class="btnrow"><button class="btn btn-ghost btn-sm" onclick="startGuessReturn('${o.id}')">质量问题退货</button>`);
+  return h};
+ const od40=VIEWS.orderDetail;
+ VIEWS.orderDetail=function(){let h=od40();const id=cur().orderId,e=entries.get(id);if(!e)return h;const t=TOPICS[e.topic];
+  return h.replace(/(<button class="note green"[^>]*>[\s\S]*?<\/button>)/,`$1<div class="btnrow v40-odl"><button class="btn btn-ghost btn-sm" onclick="openTopic(${e.topic})">查看话题</button>${t.result!=null||e.flowed?`<button class="btn btn-primary btn-sm" onclick="go('guessResult',{orderId:'${id}'})">查看竞猜结果</button>`:''}</div>`)};
+ // 原型说明（内部页）
+ const rules40=VIEWS.rules;
+ VIEWS.rules=function(){return `<div class="card"><h3 class="sub">V40 · 好物竞猜融入（内部口径）</h3><p class="muted">· 底栏「敬请期待」→「竞猜大厅」；竞猜总开关关闭时恢复<br>· 截止满 ${CFG.minOpen} 人开盘，不足流盘（${CFG.flowMode==='refund'?'全额退款':'转入竞猜所得、不退款'}）<br>· 团长佣金按带来人数分档 ${CFG.tiers.map(x=>'≥'+x.min+' 人 '+Math.round(x.rate*100)+'%').join(' / ')}，佣金占比 = 团长佣金 ÷ 盘口成交额，计入倍数公式（替代固定 5%）<br>· 平台抽成 ${CFG.reserve*100}%、支付手续费 ${(CFG.fee*100).toFixed(1)}%、参与商品毛利 ${CFG.marginMin*100}%–${CFG.marginMax*100}%<br>· 竞猜订单不返积分</p></div>`+rules40().replace(/团长与推广方佣金 \$?\{?[^、，）]*?%/g,'团长佣金（按分档动态计算）').replace(/团长与推广方佣金 0%/g,'团长佣金（按分档动态计算）')};
+
+ // ---------- 6. 总开关、导航、底栏 ----------
+ function setGuessSwitch(on){CFG.enabled=FEATURE.guess=!!on;TABS[2]=on?'theme':'soon';
+  if(!on&&(GUESS_PAGES.includes(cur().page)||stack.some(s=>GUESS_PAGES.includes(s.page))))stack=[{page:'normal'}];
+  if(on&&stack.length===1&&cur().page==='soon')stack=[{page:'theme'}];
+  closeSheet();render(true);toast(on?'竞猜已开启：底栏显示竞猜大厅':'竞猜已关闭：底栏恢复「敬请期待」，竞猜入口已隐藏')}
+ function setLeaderSwitch(on){CFG.leaderEnabled=!!on;render()}
+ const go40=go;
+ go=function(page,params={}){if(page==='soon'&&FEATURE.guess)page='theme';return go40(page,params)};
+ setGuessSwitch.silent=()=>{FEATURE.guess=CFG.enabled;TABS[2]=CFG.enabled?'theme':'soon'};setGuessSwitch.silent();
+ // 演示操作（评审控制台）
+ function ensureUser(){if(!session)completeLogin();if(!S.address)S.address={name:'演示收货人',phone:'13800000000',addr:'演示省演示市演示区 小镇路1号',region:'演示可配送区'}}
+ function demoJoin(i=0,choice=0,q=2){ensureUser();if(!FEATURE.guess)setGuessSwitch(true);const t=TOPICS[i];if(!t||t.closed)return null;const ex=topicEntry(i);if(ex)return findOrder(ex[0]);
+  stack=[{page:'theme'},{page:'guessDetail',topic:i}];topicChoice=choice;guessQty=q;guessCheckout();const o=createOrder(true);if(!o)return null;payOrder(o.id);go('success',{orderId:o.id});return o}
+ function demoPublish(won){ensureUser();let i=TOPICS.findIndex((t,k)=>!t.flowed&&t.result==null&&heads(t)>=CFG.minOpen&&paidEntries(t).length);if(i<0){i=TOPICS.findIndex(t=>!t.closed&&heads(t)>=CFG.minOpen&&!topicEntry(TOPICS.indexOf(t)));if(i<0)return toast('没有可演示的话题，请重置演示');demoJoin(i,0,2)}
+  const t=TOPICS[i],e=paidEntries(t)[0][1];if(!t.closed)closeTopic(i);go('guessDetail',{topic:i});publishTopic(i,won?e.choice:(e.choice+1)%t.options.length)}
+ function demoFlow(){ensureUser();const i=TOPICS.findIndex(t=>!t.closed&&heads(t)<CFG.minOpen);if(i<0)return toast('没有不足 '+CFG.minOpen+' 人的话题，可在团长开盘里选题开一个');demoJoin(i,0,2);go('guessDetail',{topic:i});closeTopic(i)}
+ function demoLeaderLink(){ensureUser();if(!CFG.leaderEnabled)return toast('请先打开团长开盘开关');const i=TOPICS.findIndex((t,k)=>t.leader&&!t.closed&&!topicEntry(k));if(i<0)return toast('没有可演示的团长盘口，可在团长开盘里选题开一个');const t=TOPICS[i];ATTR={code:t.leader.code,topic:i};go('guessDetail',{topic:i});toast('已模拟从「'+t.leader.name+'」的推广链接进入（本次访问有效）')}
+ const complete40=completeLogin;
+ completeLogin=function(){complete40();if(ATTR&&ATTR.topic!=null&&TOPICS[ATTR.topic]&&FEATURE.guess&&!$('overlay').className.includes('open'))go('guessDetail',{topic:ATTR.topic})};
+ function internalPanel(){const pc=x=>(x*100).toFixed(1)+'%';
+  return `<b>内部口径（不对消费者展示）</b><br>开盘门槛 ${CFG.minOpen} 人 · 平台抽成 ${pc(CFG.reserve)} · 手续费 ${pc(CFG.fee)} · 毛利 ${pc(CFG.marginMin)}–${pc(CFG.marginMax)} · 流盘：${CFG.flowMode==='refund'?'全额退款':'转入竞猜所得'}${CFG.flowCommission?'（计佣）':'（不计佣）'}<br>团长档位：${CFG.tiers.map(x=>'≥'+x.min+'人 '+pc(x.rate)).join(' / ')}<ul>${TOPICS.map((t,i)=>{const ls=linkStats(t),sh=t.lockedShare!=null?t.lockedShare:liveShare(t),bk=guessBook(t);return `<li>#${i} ${esc(t.title.slice(0,14))}… ${heads(t)} 人${t.flowed?'（未开盘）':heads(t)>=CFG.minOpen?'':'（未达门槛）'}${t.leader?` · 团长 ${esc(t.leader.name)} 带来 ${ls.people} 人 → ${pc(rateFor(ls.people))}${t.leader.flagged?`，剔除关联账号 ${t.leader.flagged}`:''}`:' · 平台话题'} · 佣金占比 ${pc(sh)} · 参与价毛利 ${pc(gmargin(t))} · 各答案开出平台留存 ${bk.map(pc).join(' / ')}${t.settle?` · 结算佣金 ¥${money(t.settle.commission)}`:''}</li>`}).join('')}</ul>竞猜订单不返积分。`}
+ const render40=render;
+ render=function(reset){render40(reset);
+  if(session){const tb=$('tabbar'),bs=[...tb.querySelectorAll('button')];
+   if(bs.length===5&&FEATURE.guess){const b=bs[2],live=TOPICS.some(t=>!t.closed);b.className='v40-halltab'+(stack[0].page==='theme'?' on':'');b.setAttribute('onclick',"go('theme')");b.innerHTML=icon('trophy')+'竞猜大厅'+(live?'<i class="v40-live">LIVE</i>':'');
+    if(stack[0].page==='theme')bs.forEach((x,j)=>x.classList.toggle('on',j===2))}}
+  const nav=document.querySelector('.side nav');if(nav){let b=$('v40-nav')||[...nav.querySelectorAll('button')].find(x=>x.textContent.includes('敬请期待'));if(b){b.id='v40-nav';b.textContent=FEATURE.guess?'→ 竞猜大厅':'→ 敬请期待（预留位）';b.setAttribute('onclick',"go(TABS[2])")}}
+  document.querySelectorAll('.console li').forEach(li=>{if(li.textContent.includes('首期版不含竞猜')||li.dataset.v40)li.dataset.v40='1',li.textContent=FEATURE.guess?'竞猜已开启（V40，评审控制台可关闭）：底部导航中间为「竞猜大厅」；正式环境法务结论前关闭，关闭后恢复「敬请期待」。':'竞猜总开关已关闭：底部导航中间为「敬请期待」，竞猜入口全部隐藏。'});
+  let sec=$('v40-console');
+  if(!sec){sec=document.createElement('section');sec.id='v40-console';sec.innerHTML=`<h2>好物竞猜（V40）</h2><div class="panel"><label><input type="checkbox" id="v40-sw" onchange="setGuessSwitch(this.checked)">竞猜总开关</label><label><input type="checkbox" id="v40-lsw" onchange="setLeaderSwitch(this.checked)">团长开盘开关</label><label style="justify-content:space-between">流盘处理<select id="v40-flow" onchange="GUESS_CFG.flowMode=this.value;render()"><option value="toLoot">转入竞猜所得（不退款）</option><option value="refund">全额退款</option></select></label><div class="gp-review-buttons v40-btns"><button onclick="demoJoin(0,0,2)">一键参与话题（2 件）</button><button onclick="demoPublish(true)">截止并公布：猜中</button><button onclick="demoPublish(false)">截止并公布：未中</button><button onclick="demoFlow()">小盘口不足 30 人流盘</button><button onclick="demoLeaderLink()">从团长链接进入</button><button onclick="go('leader')">打开团长开盘</button><button onclick="go('myGuess')">打开我的竞猜</button></div><div class="v40-internal" id="v40-internal"></div></div>`;
+   const rv=$('gp-review-actions');if(rv)rv.before(sec);else document.querySelector('.console .panel')?.after(sec)}
+  $('v40-sw').checked=FEATURE.guess;$('v40-lsw').checked=CFG.leaderEnabled;$('v40-flow').value=CFG.flowMode;$('v40-internal').innerHTML=internalPanel()};
+
+ Object.assign(NOTES,{
+  theme:'竞猜大厅（底部第 3 个 Tab，替换「敬请期待」）：版块顺序沿用 V23 / V26（播报、TOP 话题、玩法入口、分类、正在进行、最近揭晓、参与好物、退货公告）。右侧「好物竞猜（V40）」可关闭总开关、模拟公布结果和流盘。',
+  guessDetail:'选答案、选件数（1–10），「猜中可得」原地更新；顶部显示开盘进度（满 30 人开盘）。付款后可在页面底部或右侧控制台模拟截止 / 公布结果。',
+  guessResult:'结果页：猜中 = 件数 × 截止倍数（一位小数向下取），拆主单 + 赠品；未中写明「可提货或 6 折兑换」；未开盘显示流盘处理。',
+  myGuess:'我的竞猜：按 竞猜中 / 已揭晓 / 未开盘 筛选，可去支付、看话题、看结果、看订单。',
+  leader:'团长开盘（团长端）：平台话题库选题开盘、推广链接（当次归因）、带来人数与成交、当前档位。佣金比例与预计佣金默认不在小程序展示（GUESS_CFG.leaderShowCommission），内部口径见右侧控制台。',
+  guessRewards:'竞猜所得：竞猜中 / 待提货 / 运输中 / 已签收 / 已兑换；未开盘转入的商品按参与价计、不打折；未猜中改兑换按 6 折。',
+  guessExchange:'所得兑换：可按分类、「只看价值够兑换的」筛选。兑换池门槛等内部口径见右侧控制台。'
+ });
+ const css=document.createElement('style');css.id='v40-style';css.textContent=`
+.tabbar.v39 .v40-halltab{position:relative}.tabbar .v40-live{position:absolute;top:-3px;left:calc(50% + 6px);height:13px;padding:0 4px;border-radius:7px;background:#ff2d55;color:#fff;font:800 8.5px/13px var(--num);font-style:normal;letter-spacing:.04em;box-shadow:0 0 0 1.5px #fff}
+.tabbar.dark .v40-live{box-shadow:0 0 0 1.5px #140c22}.tabbar.dark .v40-halltab.on{color:#ffc531}
+.v40-hlinks{display:flex;gap:8px;margin:-4px 0 12px}.v40-hlinks button{flex:1;position:relative;display:flex;align-items:center;justify-content:center;gap:5px;height:38px;border-radius:12px;background:#ffffff12;border:1px solid #ffffff1f;color:#fff;font-size:13px;font-weight:700}.v40-hlinks i{font-style:normal;min-width:16px;height:16px;border-radius:8px;background:#ff2d55;font:700 10px/16px var(--num)}
+.v40-hgoods{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;margin-bottom:12px;scrollbar-width:none}.v40-hg{flex:none;width:118px;background:#ffffff0d;border:1px solid #ffffff14;border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:4px}.v40-hg .ph{display:block;height:90px;border-radius:10px;overflow:hidden;background:#fff}.v40-hg .ph img{width:100%;height:100%;object-fit:contain}.v40-hg b{font-size:12px;line-height:1.35;color:#fff;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.v40-hg small{font-size:11px;color:#cbb8ff}.v40-hg button{height:28px;border-radius:14px;font-size:12px;font-weight:800;color:#2a1600;background:linear-gradient(135deg,#fff0a0,#ffc531 40%,#ff8a1f);display:flex;align-items:center;justify-content:center;gap:3px}
+.v40-open{background:#fff;border-radius:var(--r);padding:12px 14px;margin-bottom:10px;border:1.5px solid #ffe0b0}.v40-open.ok{border-color:#bfe8d1}.v40-open .row b{display:flex;align-items:center;gap:4px;font-size:13.5px}.v40-open .row span{font-size:12px;color:#e0620e;font-weight:700}.v40-open.ok .row span{color:#0e8a4f}.v40-open i{display:block;height:6px;border-radius:3px;background:#f4eee4;margin:8px 0 6px;overflow:hidden}.v40-open em{display:block;height:100%;background:linear-gradient(90deg,#ffc531,#ff6a1f)}.v40-open small{font-size:11.5px;color:var(--ink3)}
+.resbox.v40-flow{background:linear-gradient(160deg,#f3f1ec,#fff 70%)}.v40-resbtn{margin-bottom:10px}
+.v40-rhead{border-radius:var(--r);padding:16px;margin-bottom:10px;color:#fff;background:linear-gradient(135deg,#6b5cff,#3b1d6e)}.v40-rhead.win{background:linear-gradient(135deg,#ffb02e,#ff5a1f)}.v40-rhead.lose{background:linear-gradient(135deg,#7a8aa8,#4a5674)}.v40-rhead.grey{background:linear-gradient(135deg,#a89f92,#6e665c)}.v40-rhead small{font-size:11.5px;opacity:.85}.v40-rhead h2{display:flex;align-items:center;gap:6px;font-size:22px;font-weight:900;margin:6px 0 2px}.v40-rhead p{font-size:13px;opacity:.95}
+.v40-eq{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:6px 0 4px}.v40-eq span{display:flex;flex-direction:column;align-items:center;flex:1}.v40-eq b{font:900 26px/1.1 var(--num)}.v40-eq .hl b{color:#e0420b;font-size:30px}.v40-eq small{font-size:11px;color:var(--ink3);text-align:center}.v40-eq i{font-style:normal;font-size:18px;color:var(--ink3)}
+.v40-lose{margin-top:10px;padding:12px;border-radius:12px;background:#fff6e8;border:1px dashed #f0c27a}.v40-lose b{display:block;font-size:14.5px;color:#a0520e;margin-bottom:6px}.v40-lose p{font-size:12.5px;line-height:1.8;color:var(--ink2)}
+.v40-mg .ohead b.win{color:#e0620e}.ctag2{font-size:11px;color:#6b5cff;background:#efecff;border-radius:5px;padding:1px 6px}.v40-mgb{display:flex;gap:10px;margin:8px 0}.v40-mgb .ph{flex:none;width:64px;height:64px;border-radius:10px;overflow:hidden;background:#fafaf7;border:1px solid var(--line)}.v40-mgb .ph img{width:100%;height:100%;object-fit:contain}.v40-mgb b{display:block;font-size:14px;line-height:1.4}.v40-mgb small{display:block;font-size:12px;color:var(--ink2);margin-top:3px}.v40-mgb small.g{color:#0e8a4f}.v40-mg .btnrow{justify-content:flex-end}
+.v40-lhead{border-radius:var(--r);padding:16px;margin-bottom:10px;color:#fff;background:radial-gradient(120% 80% at 80% 0%,#6b5cff 0%,transparent 60%),linear-gradient(135deg,#2a1650,#140c22)}.v40-lhead small{font-size:11px;color:#cbb8ff;letter-spacing:.06em}.v40-lhead h2{font-size:22px;font-weight:900;margin:4px 0 2px}.v40-lhead p{font-size:12.5px;color:#d8ccf5}.v40-lstats{display:grid;grid-template-columns:repeat(3,1fr);margin-top:12px;background:#ffffff12;border-radius:12px;padding:10px 4px}.v40-lstats span{display:flex;flex-direction:column;align-items:center;font-size:11.5px;color:#d8ccf5}.v40-lstats b{font:800 18px/1.3 var(--num);color:#ffd36b}
+.v40-lt{padding:10px 0;border-bottom:1px solid var(--line)}.v40-lt:last-child{border-bottom:0}.v40-lt b{font-size:13.5px;line-height:1.4}.v40-lt p{margin:4px 0 8px;font-size:12px}.v40-lt .btnrow{justify-content:flex-end}
+.v40-g4{grid-template-columns:repeat(4,1fr)!important}.v40-gtag{margin-left:6px;background:#efecff;color:#5a3dff;border-color:#d8d0ff}.v40-odl{margin:-4px 0 10px;justify-content:flex-end}.v40-ckr{color:#7a5a1e!important}
+.gbadge.v40-ex{top:auto;bottom:6px}.v40-rlink{display:block;margin:10px auto 0;color:#ffd36b;font-size:13px}
+#v40-console .v40-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.v40-internal{margin-top:10px;font-size:11.5px;line-height:1.6;color:var(--ink2)}.v40-internal ul{padding-left:16px;margin:6px 0}`;
+ document.head.appendChild(css);
+ Object.assign(globalThis,{oddsFor,closeTopic,publishTopic,topicState,hallStatus,whRows,startGuessReturn,guessCheckout,createOrder,payOrder,hallRules,gbadge,lineCard,go,completeLogin,render,
+  setGuessSwitch,setLeaderSwitch,openLeaderTopic,leaderLink,demoJoin,demoPublish,demoFlow,demoLeaderLink,rateFor,tierNo,linkStats,liveShare,guessBook,flowTopic,
+  getGuessAttr:()=>ATTR,setGuessAttr:a=>{ATTR=a}});
 })();
 
 
