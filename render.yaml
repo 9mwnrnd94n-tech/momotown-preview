@@ -4,6 +4,10 @@ services:
     runtime: static
     staticPublishPath: .
     pullRequestPreviewsEnabled: false
+    headers:
+      - path: /play/games/*
+        name: Cache-Control
+        value: public, max-age=86400, stale-while-revalidate=604800
     routes:
       - type: rewrite
         source: /*
