@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>MoMoTown 刷着玩｜MOMOgame</title>
-<script>/* embed=1：商城内嵌，只显示手机框内容并铺满 */if(/[?&]embed=1\b/.test(location.search))document.documentElement.classList.add('embed')</script>
+<script>/* embed=1：商城内嵌，只显示手机框内容并铺满 */if(/[?&]embed=1\b/.test(location.search))document.documentElement.classList.add('embed');if(/[?&]tab=1\b/.test(location.search))document.documentElement.classList.add('tab')</script>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;font-family:"Microsoft YaHei",sans-serif;color:#fafafa;background:#101116;user-select:none;overscroll-behavior:none;overflow:hidden}body:before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse at 38% 48%,var(--glow,#ff755a25),transparent 55%),radial-gradient(circle at 90% 70%,#33395045,transparent 40%);z-index:-1}
 button{cursor:pointer;font:inherit;border:0;background:none;color:inherit;display:flex;align-items:center;justify-content:center;padding:0;gap:6px;touch-action:manipulation}
@@ -48,7 +48,7 @@ section .round{width:34px;height:34px}section p,section small{line-height:1.7}se
 @media(max-width:600px){main{top:0;transform:none;width:100%;height:100dvh;border-radius:0;box-shadow:none;--up:44px;--bt:57px}header{padding-left:4px;padding-right:4px}}
 @media(max-height:695px){main{--up:38px;--bt:49px}article h1{margin:18px 0 8px;font-size:44px}article hr{margin:20px 0}article .arrows{margin:12px 0}#read b{font-size:12px}#up{height:32px}}
 @media(max-width:355px){footer{padding-left:8px;gap:2px}header button{font-size:13px}header button.sel{font-size:14px}}
-html.embed article,html.embed aside,html.embed body:before{display:none}html.embed main,html.embed main.focus{top:0;transform:none;width:100%;height:100dvh;border-radius:0;box-shadow:none;--up:44px;--bt:57px}html.embed header{padding-left:48px}
+html.embed article,html.embed aside,html.embed body:before{display:none}html.embed main,html.embed main.focus{top:0;transform:none;width:100%;height:100dvh;border-radius:0;box-shadow:none;--up:44px;--bt:57px}html.embed header{padding-left:48px}html.embed.tab header{padding-left:4px}
 main.focus{width:min(47.5dvh,100vw);border-radius:20px}@media(max-width:600px){main.focus{width:100%;border-radius:0}}main.focus header,main.focus footer{display:none}#exit{position:absolute;z-index:6;top:calc(48% - 48px);right:0;background:#191923ba;border-radius:11px 0 0 11px;width:25px;height:31px;touch-action:none}
 </style>
 <article><div class="logo"><i>m</i>MoMoTown</div><h1>刷着玩<span>.</span></h1><p>玩你喜欢的，得你想要的。</p><hr><div id="counter"></div><h2 id="title"></h2><div class="hint" id="hint"></div><div class="row arrows"><button onclick="step(-1)" aria-label="上一款" id="prev"></button><button onclick="step(1)" aria-label="下一款" id="next"></button><small>滚轮或上下滑动</small></div><button class="guide" onclick="help()">ⓘ　玩法与切换说明</button><div class="note">MOMOgame　/　13 款原版 H5<br>本机演示，品牌与活动权益均为示意</div></article>

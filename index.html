@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>MoMoTown 微信商城 · V40.1 刷着玩接入</title>
+<title>MoMoTown 微信商城 · V40.2 底栏刷着玩</title>
 <style>
 :root{--img-header:url(i/de3ca6aad7.webp);--img-linen:url(i/fa0158a920.webp)}
 /* MoMoTown V20 — single design system. Replaces the 14 stacked style layers of V19. */
@@ -967,7 +967,7 @@ details.demo .btnrow{justify-content:flex-start;margin-top:8px}
 <div class="workspace">
   <aside class="side">
     <img class="logo" src="i/7e9a9f64ed.webp" alt="MoMoTown">
-    <div class="ver">微信自营商城 · V40.1 首期</div>
+    <div class="ver">微信自营商城 · V40.2 首期</div>
     <h1>居家好物<br>小镇相伴</h1>
     <p>微信小程序商城前端原型<br>可交互评审版</p>
     <span class="tagline">演示数据 · 无真实交易</span>
@@ -5903,6 +5903,98 @@ ${gemSvg(c,id)}<text x="150" y="160" text-anchor="middle" font-family="'Didot','
 .v401-ph-ic{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;font-size:30px;background:linear-gradient(135deg,#ff8a43,#ff3a36)}`;
  document.head.appendChild(css);
  Object.assign(globalThis,{render,openPlay,playLoaded,playFailed,playState:()=>state});
+})();
+
+
+/* V40.2: 底栏刷着玩（仅演示模型，未定正式上线）—— 底栏第 4 位「消息」换成「刷着玩」：首页 / 购物车 / 竞猜大厅（总开关关闭时为敬请期待）/ 刷着玩 / 我的。
+   1) 刷着玩是 Tab 一级页：显示底栏、无返回，游戏区 = 屏幕高度 − 底栏高度；iframe 放在 #phone 里的常驻层 #v402-layer（不在 #app 里），切到别的 Tab 只隐藏、不移除，切回来不重新加载。
+   2) iframe 地址 ./play/index.html?embed=1&tab=1，tab=1 时 play 页不给返回按钮留 48px（预览库 play/index.html 加一行 CSS）。
+   3) 首页「刷着玩」大卡片保留，点击切到刷着玩 Tab。
+   4) 消息改为二级页（左上角返回）；「我的」右上角加「消息」入口，未读角标沿用 V39 的未读数（原底栏角标）。首页顶部原本没有消息图标，不新增。
+   5) 历史栈里直接是二级 play（非 Tab 根）时沿用 V40.1：全屏、隐藏底栏、左上角返回。 */
+(function(){
+ const PLAY_TAB=3;
+ TABS[PLAY_TAB]='play';                       // TABS = [normal, cart, theme|soon, play, mine]；购物车仍在下标 1
+ names.play='刷着玩';
+ PLAY_CFG.src='./play/index.html?embed=1&tab=1';
+ let pstate='idle', slow=null, unread=0;      // idle | loading | ready | fail
+ const isFile=()=>location.protocol==='file:';
+ const onPlay=()=>session&&cur().page==='play';
+ const tabMode=()=>onPlay()&&stack.length===1;
+
+ // ---------- 1. 常驻游戏层（切 Tab 不销毁 iframe） ----------
+ function ph(why){return `<div class="v401-ph" id="v401-ph"><span class="v401-ph-ic">${icon('game')}</span><h2>请在网页版打开</h2><p>${why}</p><a class="btn btn-primary" href="${PLAY_CFG.online}" target="_blank" rel="noopener">打开线上刷着玩</a><button class="btn btn-ghost" onclick="go('normal')">回到首页</button></div>`}
+ function layer(){let l=$('v402-layer');if(l)return l;
+  l=document.createElement('div');l.id='v402-layer';l.className='v401-wrap';l.hidden=true;
+  $('actionbar').before(l);return l}
+ function ensureFrame(){const l=layer();if(l.childElementCount)return;
+  if(isFile()){pstate='fail';l.innerHTML=ph('单文件版没有游戏资源，13 款游戏需要在网页版中加载。');return}
+  pstate='loading';
+  l.innerHTML=`<div class="v401-loading" id="v401-loading"><i></i>刷着玩加载中…</div><iframe id="v401-frame" title="刷着玩" src="${PLAY_CFG.src}" allow="autoplay; fullscreen" onload="playLoaded402(this)" onerror="playFailed402()"></iframe>`;
+  clearTimeout(slow);slow=setTimeout(()=>{const x=$('v401-loading');if(pstate==='loading'&&x)x.innerHTML=`<i></i>加载较慢，请稍候… <a href="${PLAY_CFG.online}" target="_blank" rel="noopener">在新窗口打开</a>`},8000)}
+ function playLoaded402(f){let ok=false;try{const d=f.contentDocument;ok=!!d&&/刷着玩/.test(d.title||'')}catch(e){ok=true}
+  if(!ok)return playFailed402();pstate='ready';clearTimeout(slow);const x=$('v401-loading');if(x)x.remove();syncFrameMode()}
+ function playFailed402(){pstate='fail';clearTimeout(slow);layer().innerHTML=ph('当前站点没有找到游戏资源。')}
+ // 二级 play（有返回按钮）时恢复 play 页左侧 48px 留白；Tab 模式不留
+ function syncFrameMode(){const f=$('v401-frame');if(!f)return;try{const d=f.contentDocument;if(d&&d.documentElement)d.documentElement.classList.toggle('tab',!onPlay()||tabMode())}catch(e){}}
+ // 游戏层与 #screen 完全重合：Tab 模式下 #screen 底边就是底栏顶边，游戏不会被底栏挡住
+ function place(){const l=$('v402-layer');if(!l||l.hidden)return;const s=$('screen');l.style.top=s.offsetTop+'px';l.style.height=s.offsetHeight+'px'}
+ addEventListener('resize',place);
+
+ // ---------- 2. 页面与入口 ----------
+ VIEWS.play=function(){return '<div class="v402-stub" aria-hidden="true"></div>'};
+ function openPlay(){go('play')}                // 首页大卡片：切到刷着玩 Tab
+ function openMessages(){go('messages')}        // messages 已不在 TABS，go 会压栈成二级页（V39.9 自动给返回）
+
+ // 「我的」右上角加「消息」入口（角标在 render 后按 V39 未读数补上）
+ const mine402=VIEWS.mine;
+ VIEWS.mine=function(){const h=mine402.apply(this,arguments);if(typeof h!=='string'||h.includes('id="v402-msg"'))return h;
+  return h.replace('<div class="v39-topact">',`<div class="v39-topact"><button id="v402-msg" onclick="openMessages()" aria-label="消息">${icon('bell')}<span>消息</span></button>`)};
+
+ // ---------- 3. 渲染：底栏第 4 位、Tab 高亮、游戏层显示 ----------
+ const render402=render;
+ render=function(reset){render402.apply(this,arguments);
+  const phone=$('phone'),tb=$('tabbar'),bk=$('back'),l=layer();
+  if(!session){l.hidden=true;phone.classList.remove('v402-tab');return}
+  const bs=[...tb.querySelectorAll('button')];
+  if(bs.length===5){const b=bs[PLAY_TAB],bd=b.querySelector('.tbadge');
+   unread=bd?+bd.textContent||0:0; // V39 每次重绘底栏时在第 4 位算出的消息未读数
+   b.id='v402-playtab';b.className='v402-playtab';b.setAttribute('onclick',"go('play')");b.innerHTML=icon('game')+'刷着玩';
+   const root=stack[0].page;
+   if(root==='play')bs.forEach((x,j)=>x.classList.toggle('on',j===PLAY_TAB));
+   else if(root==='messages')bs.forEach((x,j)=>x.classList.toggle('on',j===4));}
+  const mb=$('v402-msg');if(mb&&!mb.querySelector('.v402-dot')&&unread)mb.insertAdjacentHTML('beforeend',`<i class="v402-dot">${unread}</i>`);
+  const on=onPlay(),tab=tabMode();
+  phone.classList.toggle('v402-tab',tab);
+  phone.classList.toggle('v401-playmode',on&&!tab);
+  if(on){$('actionbar').innerHTML='';ensureFrame();l.hidden=false;
+   if(tab){tb.className='tabbar v39';if(bk)bk.hidden=true}
+   else{tb.className='tabbar hide';if(bk){bk.hidden=false;bk.onclick=back}}
+   place();syncFrameMode()}
+  else l.hidden=true};
+
+ // 评审控制台左侧导航：补「刷着玩」「消息」
+ const nav=document.querySelector('.side nav');
+ if(nav&&!$('v402-nav')){const c=nav.querySelector('button[onclick="go(\'cart\')"]');const a=document.createElement('button');a.id='v402-nav';a.textContent='→ 刷着玩';a.setAttribute('onclick',"go('play')");const m=document.createElement('button');m.textContent='→ 消息（二级页）';m.setAttribute('onclick','openMessages()');if(c){c.after(a);a.after(m)}else{nav.append(a,m)}}
+
+ NOTES.play='刷着玩（V40.2，仅演示模型）：底栏第 4 个 Tab，一级页显示底栏、无返回；13 款游戏上滑换一款，游戏区为屏幕减去底栏高度。切到别的 Tab 再回来不会重新加载。单文件版没有游戏资源，显示「请在网页版打开」。';
+ NOTES.messages='消息（V40.2 起为二级页）：从「我的」右上角「消息」进入，左上角返回。购物消息、活动通知、平台公告统一在这里；未读数显示在「消息」入口上。';
+ NOTES.normal=(NOTES.normal||'').replace('秒杀上方为「刷着玩」大入口（V40.1）。','秒杀上方为「刷着玩」大入口，点击切到底栏「刷着玩」（V40.2）。');
+ NOTES.mine=(NOTES.mine||'')+' 右上角新增「消息」入口（V40.2，底栏消息换成刷着玩），未读数沿用原底栏角标。';
+
+ const css=document.createElement('style');css.id='v402-style';css.textContent=`
+#v402-layer{position:absolute;left:0;right:0;top:0;height:0;inset:auto;left:0;right:0;z-index:8;background:#131418;overflow:hidden}
+#v402-layer[hidden]{display:none}
+.phone.v402-tab .topbar{display:none}
+.phone.v402-tab #screen{overflow:hidden;background:#131418}
+.phone.v402-tab #app{padding:0}
+.phone.v402-tab .actionbar{display:none}
+.phone.v402-tab .tabbar{display:flex}
+.v402-stub{height:1px}
+.v39-topact #v402-msg{position:relative}
+.v402-dot{position:absolute;top:-4px;right:-2px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--hot);color:#fff;font:700 10px/16px var(--num);font-style:normal;box-shadow:0 0 0 1.5px #fff}`;
+ document.head.appendChild(css);
+ Object.assign(globalThis,{render,openPlay,openMessages,playLoaded402,playFailed402,playState:()=>pstate,playUnread:()=>unread});
 })();
 
 
