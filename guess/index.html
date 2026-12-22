@@ -3,7 +3,7 @@
 <head><meta name="robots" content="noindex">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>MoMoTown 微信商城 · V41.2 竞猜规则梳理与用语</title>
+<title>MoMoTown 微信商城 · V41.3 评审控制台口径同步</title>
 <style>
 :root{--img-header:url(i/de3ca6aad7.webp);--img-linen:url(i/fa0158a920.webp)}
 /* MoMoTown V20 — single design system. Replaces the 14 stacked style layers of V19. */
@@ -967,7 +967,7 @@ details.demo .btnrow{justify-content:flex-start;margin-top:8px}
 <div class="workspace">
   <aside class="side">
     <img class="logo" src="i/7e9a9f64ed.webp" alt="MoMoTown">
-    <div class="ver">微信自营商城 · V41.2 首期</div>
+    <div class="ver">微信自营商城 · V41.3 首期</div>
     <h1>居家好物<br>小镇相伴</h1>
     <p>微信小程序商城前端原型<br>可交互评审版</p>
     <span class="tagline">演示数据 · 无真实交易</span>
@@ -6204,6 +6204,53 @@ ${gemSvg(c,id)}<text x="150" y="160" text-anchor="middle" font-family="'Didot','
  VIEWS.leader=function(){let h=ld412();return h.replace(/<b>NaN<\/b>带来人数/,()=>{const mine=TOPICS.filter(t=>t.leader&&t.leader.code==='L-ME');return `<b>${sum(mine.map(cnt))}</b>带来人数`}).replace(/带来 (NaN|\d+) 人/g,(m,n)=>m).replace(/按参与顺序分段累进：前 30 人的参与金额按 5%/,'只算通过你的推广链接参与的人，按参与顺序分段累进：前 30 人的参与金额按 5%').replace(/；满 10 人开盘。/,'；你带来的人满 10 人成团。')};
  const style=document.createElement('style');style.textContent='.v412-fr{margin-top:8px}';document.head.appendChild(style);
  Object.assign(globalThis,{oddsFor,closeTopic,lineCard,toast,sheet,render,topicState,liveShare,linkStats,v412FlowRefund:flowRefund,v412FlowRefundAsk:flowRefundAsk,v412FlowRefundable:flowRefundable});
+})();
+
+
+/* V41.3: 评审控制台与原型说明口径同步 —— 只改原型评审用的内部区域（右侧评审控制台、左侧页面说明、「原型说明」页），消费者页面不变：1) 控制台「好物竞猜」区：标题改为 V41.2，「团长开盘开关」→「团长发起话题开关」，「流盘处理」→「未成团处理」（默认「转入竞猜所得（7 天内可申请退款）」），按钮改为「截止：人数不足未成团」「打开团长发起话题」等；2) 内部口径改为 V41.2：平台话题满 30 人成团、团长话题团长链接带来满 10 人成团、毛利 35%、平台固定留 10%、手续费 0.6%、团长奖励 5 / 7 / 10% 按参与顺序累进（替换 V40 的 2 / 5 / 6 / 10% 分档与「平台抽成」）；每个话题显示人数、团长链接带来人数、团长奖励率 k、毛利、库存预占、各答案开出的平台利润率；3) 本盘利润面板改用新用语（平台话题 / 团长话题、团长奖励、猜中每件得）；4) 页面说明（NOTES）与「原型说明」页的竞猜部分改为 V41.2 口径，并注明「规则以 docs/需求 下的规则说明与功能需求 V2 为准」 */
+(function(){
+ const CFG=GUESS_CFG,sum=a=>a.reduce((n,x)=>n+x,0),pc=x=>(x*100).toFixed(1)+'%',y=v=>'¥'+money(Math.round(v*100)/100);
+ const cnt=t=>globalThis.v411Cnt?v411Cnt(t):heads(t);
+ const tierTxt=()=>CFG.ltiers.map((x,i)=>{const to=CFG.ltiers[i+1]?CFG.ltiers[i+1].from-1:null;return `第 ${x.from}${to?'–'+to:''} 人${to?'':'起'} ${Math.round(x.rate*100)}%`}).join(' / ');
+ // 库存预占 = 参与件数 + 猜中最多赠送件数
+ const reserve=t=>{const b=t.lockedBets||stakes(t),od=t.options.map((_,k)=>oddsFor(t,k,b));return {units:sum(b),gift:Math.max(0,...b.map((x,k)=>Math.ceil(x*(od[k]-1))))}};
+ function internal(){
+  const head=`<b>内部口径（V41.2，不对消费者展示）</b><br>平台话题满 ${CFG.minOpen} 人成团；团长话题只算团长推广链接带来的人，满 ${CFG.leaderMinOpen} 人成团 · 参与价毛利 ${pc(CFG.marginMin)}（成本 ÷ 0.65 向上取 0.1 元）· 平台固定留 ${pc(CFG.t)} · 手续费 ${pc(CFG.fee)}<br>团长奖励按参与顺序累进：${tierTxt()}（k ≤ 10%）· 未成团：${CFG.flowMode==='refund'?'全额退款':`转入竞猜所得，${CFG.unformedRefundDays||7} 天内未提货可申请退款`}，不计团长奖励 · 竞猜订单不返积分`;
+  const li=TOPICS.map((t,i)=>{const ls=t.leader?linkStats(t):null,k=t.lockedShare!=null?t.lockedShare:liveShare(t),bk=guessBook(t),r=reserve(t);
+   const st=t.flowed?'未成团':t.result!=null?'已公布':t.closed?'已截止':cnt(t)>=(t.leader?CFG.leaderMinOpen:CFG.minOpen)?'进行中（已够成团人数）':'进行中（未够成团人数）';
+   return `<li>#${i} ${esc(t.title.slice(0,16))}… · ${t.leader?`团长话题（${esc(t.leader.name)}，链接带来 ${ls.people} 人${t.leader.flagged?`，剔除关联账号 ${t.leader.flagged}`:''}）`:'平台话题'} · ${heads(t)} 人 · ${st} · 团长奖励率 k ${pc(k)} · 毛利 ${pc(gmargin(t))} · 库存预占 ${r.units}+${r.gift}=${r.units+r.gift} 件 · 各答案开出平台利润率 ${bk.map(pc).join(' / ')}</li>`}).join('');
+  return `${head}<ul>${li}</ul>`}
+ // 本盘利润面板（V41.1）文案同步
+ function profitPanel(){const s=$('v411-profit');if(!s)return;const i=cur().topic!=null?cur().topic:(CK.guess?CK.guess.topic:0),t=TOPICS[i]||TOPICS[0];if(!t)return;const r=v411Profit(t);
+  s.innerHTML=`<b>本话题利润（内部口径，不对消费者展示）</b> · #${TOPICS.indexOf(t)} ${esc(t.title.slice(0,16))}…<br>${t.leader?'团长话题':'平台话题'} · ${heads(t)} 人 / ${r.N} 件 · 成团门槛 ${v411.need(t)} 人${t.leader?`（只算团长链接带来的人，当前 ${cnt(t)} 人）`:''} · 团长奖励率 k ${pc(r.k)}<br>GMV ${y(r.gmv)} · 商品成本（含赠品，按最坏答案）${y(r.worst.goods)} · 团长奖励 ${y(r.comm)} · 手续费 ${y(r.fee)}<br>平台利润 <b>${y(r.worst.pr)}</b> · 利润率 <b>${r.gmv?pc(r.worst.pr/r.gmv):'—'}</b>（最坏：开出「${esc(t.options[r.worst.i])}」，猜中每件得 ${r.worst.w}）`}
+ const BTN=[['一键参与话题（2 件）','一键参与话题（2 件）'],['截止并公布：猜中','截止并公布：猜中'],['截止并公布：未中','截止并公布：没猜中'],['小盘口不足 30 人流盘','截止：人数不足未成团'],['从团长链接进入','从团长推广链接进入'],['打开团长开盘','打开团长发起话题'],['打开我的竞猜','打开我的竞猜']];
+ function consoleSync(){const sec=$('v40-console');if(!sec)return;
+  const h2=sec.querySelector('h2');if(h2)h2.textContent='好物竞猜（V41.2）';
+  const lsw=$('v40-lsw');if(lsw&&lsw.nextSibling&&/团长开盘开关/.test(lsw.nextSibling.nodeValue||''))lsw.nextSibling.nodeValue='团长发起话题开关';
+  const fl=$('v40-flow');if(fl){const lb=fl.parentElement;if(lb&&lb.firstChild&&/流盘处理/.test(lb.firstChild.nodeValue||''))lb.firstChild.nodeValue='未成团处理';
+   const o1=fl.querySelector('option[value="toLoot"]'),o2=fl.querySelector('option[value="refund"]');if(o1)o1.textContent=`转入竞猜所得（${CFG.unformedRefundDays||7} 天内可申请退款）`;if(o2)o2.textContent='自动全额退款（备选）'}
+  sec.querySelectorAll('.v40-btns button').forEach(b=>{const m=BTN.find(([a])=>a===b.textContent);if(m)b.textContent=m[1]});
+  const inn=$('v40-internal');if(inn)inn.innerHTML=internal();
+  const v41=$('v41-console');if(v41)v41.innerHTML='';
+  profitPanel()}
+ const render413=render;
+ render=function(reset){render413(reset);consoleSync()};
+ // 页面说明（左侧）
+ Object.assign(NOTES,{
+  theme:'竞猜大厅（底部第 3 个 Tab，竞猜总开关关闭时为「敬请期待」）：播报、TOP 话题、入口、价格段筛选与分组；话题卡显示参与价、截止、参与人数、各答案「每件得」和成团进度。首批 10 个话题为真实可查证事件，人数为演示数据。右侧「好物竞猜（V41.2）」可模拟参与、截止、公布结果和未成团。',
+  guessDetail:'话题详情：截止 / 公布结果 / 判定来源、参与商品与商城同款、成团进度（平台话题满 30 人；团长话题只算团长链接带来的人，满 10 人）、售后提示；选答案、选件数（1–10），「猜中可得」实时更新。正式版「每件得」由服务端计算并在截止时锁定。',
+  guessResult:'结果页三种状态：猜中 = 件数 × 截止时锁定的每件得（向下取 0.1），拆主单 + 0 元赠品单，不足 1 件只能兑换；没猜中 = 可提货或按参与价 6 折兑换；未成团 = 商品转入竞猜所得，7 天内未提货可申请全额退款。',
+  myGuess:'我的竞猜：全部 / 竞猜中 / 已公布 / 未成团。截止前可「退出竞猜」（全额退款）；截止后只有「质量问题申请补发」；未成团 7 天内未提货可「申请退款」。',
+  leader:'团长发起话题（团长端）：从平台话题库选题发起（话题对全平台开放）、复制推广链接、带来人数与成团进度、奖励阶梯 5 / 7 / 10%。只算团长推广链接带来的人；其他渠道参与的不计入。消费者页面不出现「佣金」。',
+  guessRewards:'竞猜所得：猜中 / 没猜中 / 未成团转入的商品。整件可提货（生成发货单）；兑换时没猜中的按 6 折、其余按参与价全额折算。未成团转入的 7 天内未提货可申请退款。',
+  guessExchange:'所得兑换：只收精选商城中标「可兑换」的商品（毛利达标），可按分类、「只看价值够兑换的」筛选。'
+ });
+ // 「原型说明」页：竞猜部分改为 V41.2 口径（放在最前，替换 V40 / V41 的旧口径卡片）
+ const rules413=VIEWS.rules;
+ VIEWS.rules=function(){let h=rules413();
+  h=h.replace(/<div class="card"><h3 class="sub">V41 · 竞猜首批话题（内部口径）<\/h3>[\s\S]*?<\/div>/,'').replace(/<div class="card"><h3 class="sub">V40 · 好物竞猜融入（内部口径）<\/h3>[\s\S]*?<\/div>/,'');
+  return `<div class="card"><h3 class="sub">好物竞猜 V41.2（内部口径）</h3><p class="muted">· 规则以 docs/需求/MoMoTown好物竞猜规则说明-按角色-V1.md 为准，系统实现以《竞猜管理系统功能需求 V2》为准，技术先看《好物竞猜-技术对接指引 V1》<br>· 参与价统一 35% 毛利（成本 ÷ 0.65 向上取 0.1 元）<br>· 猜中每件得 W = 1 + (m − 10% − 0.6% − k) ÷ (1 − m) ÷ s，向下取 0.1，最低 1；平台固定留 10%，截止时锁定<br>· 平台话题满 30 人成团；团长话题只算团长推广链接带来的人，满 10 人成团；团长奖励按参与顺序累进 ${tierTxt()}<br>· 未成团：商品转入竞猜所得，7 天内未提货可申请全额退款；不计团长奖励<br>· 截止前可退出全额退款；截止后不支持 7 天无理由，只有质量问题补发；付款前必须勾选同意<br>· 竞猜订单不返积分；正式环境竞猜总开关、团长开关默认关闭（等法务结论）<br>· 评审控制台、本页、演示数据只用于原型评审，正式版不做</p></div>`+h};
+ Object.assign(globalThis,{render,v413Internal:internal});
 })();
 
 
