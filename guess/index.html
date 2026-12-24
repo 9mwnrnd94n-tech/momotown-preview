@@ -3,7 +3,7 @@
 <head><meta name="robots" content="noindex">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>MoMoTown 微信商城 · V41.3 评审控制台口径同步</title>
+<title>MoMoTown 微信商城 · V41.4 提现开户支行</title>
 <style>
 :root{--img-header:url(i/de3ca6aad7.webp);--img-linen:url(i/fa0158a920.webp)}
 /* MoMoTown V20 — single design system. Replaces the 14 stacked style layers of V19. */
@@ -967,7 +967,7 @@ details.demo .btnrow{justify-content:flex-start;margin-top:8px}
 <div class="workspace">
   <aside class="side">
     <img class="logo" src="i/7e9a9f64ed.webp" alt="MoMoTown">
-    <div class="ver">微信自营商城 · V41.3 首期</div>
+    <div class="ver">微信自营商城 · V41.4 首期</div>
     <h1>居家好物<br>小镇相伴</h1>
     <p>微信小程序商城前端原型<br>可交互评审版</p>
     <span class="tagline">演示数据 · 无真实交易</span>
@@ -6251,6 +6251,68 @@ ${gemSvg(c,id)}<text x="150" y="160" text-anchor="middle" font-family="'Didot','
   h=h.replace(/<div class="card"><h3 class="sub">V41 · 竞猜首批话题（内部口径）<\/h3>[\s\S]*?<\/div>/,'').replace(/<div class="card"><h3 class="sub">V40 · 好物竞猜融入（内部口径）<\/h3>[\s\S]*?<\/div>/,'');
   return `<div class="card"><h3 class="sub">好物竞猜 V41.2（内部口径）</h3><p class="muted">· 规则以 docs/需求/MoMoTown好物竞猜规则说明-按角色-V1.md 为准，系统实现以《竞猜管理系统功能需求 V2》为准，技术先看《好物竞猜-技术对接指引 V1》<br>· 参与价统一 35% 毛利（成本 ÷ 0.65 向上取 0.1 元）<br>· 猜中每件得 W = 1 + (m − 10% − 0.6% − k) ÷ (1 − m) ÷ s，向下取 0.1，最低 1；平台固定留 10%，截止时锁定<br>· 平台话题满 30 人成团；团长话题只算团长推广链接带来的人，满 10 人成团；团长奖励按参与顺序累进 ${tierTxt()}<br>· 未成团：商品转入竞猜所得，7 天内未提货可申请全额退款；不计团长奖励<br>· 截止前可退出全额退款；截止后不支持 7 天无理由，只有质量问题补发；付款前必须勾选同意<br>· 竞猜订单不返积分；正式环境竞猜总开关、团长开关默认关闭（等法务结论）<br>· 评审控制台、本页、演示数据只用于原型评审，正式版不做</p></div>`+h};
  Object.assign(globalThis,{render,v413Internal:internal});
+})();
+
+
+/* V41.4: 提现收款卡新增「开户支行」必填项，精确到支行；切换开户银行时清空支行；提现记录带出支行 */
+(function(){
+ const BANKS414=['工商银行','建设银行','农业银行','中国银行','招商银行'],OTHER414='其他银行';
+ const clean414=v=>String(v||'').replace(/\s/g,'');
+ const hint414=bank=>bank===OTHER414?'请填写银行全称和支行，如：宁波银行杭州西湖支行':'请输入开户支行，如：杭州西湖支行';
+ // 返回错误文案，空字符串表示通过
+ function branchError(bank,value){
+  const v=clean414(value);
+  if(!v)return '请输入开户支行';
+  if(!/^[\u4e00-\u9fa5A-Za-z0-9()（）·-]+$/.test(v))return '开户支行名称含有无效字符';
+  if(!/.{2,}(支行|营业部|营业室|分理处|储蓄所)$/.test(v)||/银行(股份有限公司)?(支行|营业部|营业室|分理处|储蓄所)$/.test(v))return '请精确到支行，如：杭州西湖支行';
+  if(bank===OTHER414)return /.{2,}(银行|信用社|信用联社)/.test(v)?'':'请填写银行全称和支行，如：宁波银行杭州西湖支行';
+  if(BANKS414.some(b=>b!==bank&&v.includes(b)))return '开户支行与所选开户银行不一致';
+  return ''}
+ // 用户把银行名也写进支行时去掉重复部分：中国建设银行杭州西湖支行 → 杭州西湖支行
+ function branchName(bank,value){
+  const v=clean414(value);if(bank===OTHER414)return v;
+  return v.replace(new RegExp('^(中国)?'+bank+'(股份有限公司)?'),'')}
+
+ // 1. 表单：开户银行 → 开户支行 → 持卡人 → 卡号
+ const view414=VIEWS.withdraw;
+ VIEWS.withdraw=function(){
+  let html=view414.apply(this,arguments);const p=E.bankPref||{};
+  html=html.replace('onchange="saveBankPref()"','onchange="changeWithdrawBank()"');
+  html=html.replace('<label for="gp-bank-holder">',()=>`<label for="gp-bank-branch">开户支行</label><input class="gp-input" id="gp-bank-branch" autocomplete="off" maxlength="50" value="${esc(p.branch||'')}" placeholder="${hint414(p.bank)}" oninput="saveBankBranch()"><p class="muted gp-holder-note">需精确到支行，可在开户银行 App 或客服电话查询。</p><label for="gp-bank-holder">`);
+  html=html.replace('已自动填入演示银行卡，可直接提交；修改后下次自动带出。','已自动填入演示银行卡，请补充开户支行；填写后下次自动带出。');
+  (E.withdrawals||[]).filter(w=>w.branch).forEach(w=>{
+   const tail=` · 尾号${w.cardLast4}<small>持卡人 ${esc(w.holder)} · 申请号 ${w.id}</small>`;
+   html=html.replace(esc(w.bank)+tail,()=>(w.bank===OTHER414?'':esc(w.bank)+' ')+esc(w.branch)+tail)});
+  return html};
+ function saveBankBranch(){const el=$('gp-bank-branch');if(el&&E.bankPref)E.bankPref.branch=el.value}
+ function changeWithdrawBank(){
+  const el=$('gp-bank-branch'),bank=$('gp-bank-name').value;
+  if(el){el.value='';el.placeholder=hint414(bank)}
+  saveBankPref();saveBankBranch()}
+
+ // 2. 校验顺序：身份 → 有效权益 → 开户银行 → 开户支行 → 卡号 → 数量
+ const ready414=withdrawalReady;
+ withdrawalReady=function(){
+  const bank=$('gp-bank-name')?.value;
+  if(S.identity&&verifiedHolder()&&active()&&bank){
+   const el=$('gp-bank-branch'),err=branchError(bank,el?.value);
+   if(err){toast(err);el?.focus();return false}}
+  return ready414()};
+
+ // 3. 提交：支行写入提现申请
+ const submit414=submitWithdrawalAtCurrentTier;
+ submitWithdrawalAtCurrentTier=function(){
+  const n=E.withdrawals.length,bank=$('gp-bank-name')?.value,branch=branchName(bank,$('gp-bank-branch')?.value);
+  submit414();
+  if(E.withdrawals.length>n){E.withdrawals[0].branch=branch;if(E.bankPref)E.bankPref.branch=branch;render()}};
+
+ // 4. 评审控制台「填写演示银行卡」同时填支行
+ const review414=reviewAction;
+ reviewAction=function(a){
+  const r=review414(a);
+  if(a==='bank'&&$('gp-bank-branch')){$('gp-bank-branch').value='杭州西湖支行';saveBankPref();saveBankBranch()}
+  return r};
+ Object.assign(globalThis,{branchError,branchName,saveBankBranch,changeWithdrawBank,withdrawalReady,submitWithdrawalAtCurrentTier,reviewAction});
 })();
 
 
